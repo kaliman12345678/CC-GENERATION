@@ -58,6 +58,19 @@ const TemplateEngine = {
   },
 
   /**
+   * Obtiene el subtítulo opcional del certificado (por defecto ENTIDADES SIN ANIMO DE LUCRO)
+   */
+  getSubtitle(data) {
+    if (data.incluirSinAnimoLucro === false || data.incluirSinAnimoLucro === 'false') {
+      return '';
+    }
+    if (data.subtituloEntidad !== undefined && data.subtituloEntidad !== null) {
+      return String(data.subtituloEntidad).trim();
+    }
+    return 'ENTIDADES SIN ANIMO DE LUCRO';
+  },
+
+  /**
    * =========================================================================
    * 1. ESTILO CÁMARA DE COMERCIO DE BUCARAMANGA (IDÉNTICO A LA FOTO)
    * =========================================================================
@@ -86,6 +99,7 @@ const TemplateEngine = {
     const telJud2 = data.telefonoJudicial2 || 'No reportó';
     const telJud3 = data.telefonoJudicial3 || 'No reportó';
     const emailJud = data.emailNotificacion || email;
+    const subtitulo = this.getSubtitle(data);
 
     return `
       <div class="cc-page style-bucaramanga">
@@ -110,7 +124,7 @@ const TemplateEngine = {
 
         <div class="bga-cert-title">
           CERTIFICADO DE EXISTENCIA Y REPRESENTACION LEGAL<br>
-          ENTIDADES SIN ANIMO DE LUCRO<br>
+          ${subtitulo ? `${subtitulo}<br>` : ''}
           ${razon}
         </div>
 
@@ -199,6 +213,7 @@ const TemplateEngine = {
     const telJud1 = data.telefonoJudicial || tel1 || 'No reportó';
     const telJud2 = data.telefonoJudicial2 || 'No reportó';
     const telJud3 = data.telefonoJudicial3 || 'No reportó';
+    const subtitulo = this.getSubtitle(data);
 
     return `
       <div class="cc-page style-barranquilla">
@@ -208,7 +223,7 @@ const TemplateEngine = {
           </div>
           <div class="baq-title-box">
             <div class="baq-name">${data.nombreCamara || 'Cámara de Comercio de Barranquilla'}</div>
-            <div class="baq-cert-type">CERTIFICADO DE EXISTENCIA Y REPRESENTACION LEGAL<br>ENTIDADES SIN ANIMO DE LUCRO</div>
+            <div class="baq-cert-type">CERTIFICADO DE EXISTENCIA Y REPRESENTACION LEGAL${subtitulo ? `<br>${subtitulo}` : ''}</div>
             <div class="baq-date">Fecha de expedición: ${fecha}</div>
             <div class="baq-receipt">Recibo No. ${recibo}, Valor: 11,600</div>
           </div>
@@ -303,6 +318,7 @@ const TemplateEngine = {
     if (!textoLegal || textoLegal.includes('Aura y Home')) {
       textoLegal = `La persona jurídica ${razon} SI autorizó para recibir notificaciones personales a través de correo electrónico, de conformidad con lo establecido en los artículos 291 del Código General del Proceso y 67 del Código de Procedimiento...`;
     }
+    const subtitulo = this.getSubtitle(data);
 
     return `
       <div class="cc-page style-medellin">
@@ -310,7 +326,7 @@ const TemplateEngine = {
           <div class="med-header-center">
             <div class="med-name">${data.nombreCamara || 'Cámara de Comercio de Medellín para Antioquia'}</div>
             <div class="med-title">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
-            <div class="med-title" style="font-size: 8.5pt; margin-top: 1px;">ENTIDADES SIN ANIMO DE LUCRO</div>
+            ${subtitulo ? `<div class="med-title" style="font-size: 8.5pt; margin-top: 1px;">${subtitulo}</div>` : ''}
             <div class="med-date">Fecha de expedición: ${fecha}</div>
             <div class="med-receipt">Recibo No.: ${recibo} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Valor: $00</div>
             <div class="med-code">CÓDIGO DE VERIFICACIÓN: ${codigo}</div>
@@ -327,7 +343,7 @@ const TemplateEngine = {
         <div class="dashed-separator">-----------------------------------------------------------------------------------------------------------------</div>
 
         <div class="med-intro-cert">
-          CON FUNDAMENTO EN LAS INSCRIPCIONES EFECTUADAS EN EL REGISTRO DE ENTIDADES SIN ÁNIMO DE LUCRO, LA CÁMARA DE COMERCIO CERTIFICA:
+          ${subtitulo ? 'CON FUNDAMENTO EN LAS INSCRIPCIONES EFECTUADAS EN EL REGISTRO DE ENTIDADES SIN ÁNIMO DE LUCRO, LA CÁMARA DE COMERCIO CERTIFICA:' : 'CON FUNDAMENTO EN LA MATRÍCULA E INSCRIPCIONES EFECTUADAS EN EL REGISTRO MERCANTIL, LA CÁMARA DE COMERCIO CERTIFICA:'}
         </div>
 
         <div class="section-heading-centered" style="margin-top: 15px;">NOMBRE, IDENTIFICACIÓN Y DOMICILIO</div>
@@ -412,6 +428,7 @@ const TemplateEngine = {
     if (!textoLegal || textoLegal.includes('Aura y Home')) {
       textoLegal = `La persona jurídica <strong>${razon}</strong> SI autorizó para recibir notificaciones personales a través del correo electrónico, de conformidad con lo establecido en los artículos 291 del Código General del Proceso y del 67 del Código de Procedimiento Administrativo y de lo Contencioso Administrativo.`;
     }
+    const subtitulo = this.getSubtitle(data);
 
     return `
       <div class="cc-page style-cartagena">
@@ -422,7 +439,7 @@ const TemplateEngine = {
           <div class="ctg-center-titles">
             <div class="ctg-main-name">${(data.nombreCamara || 'CÁMARA DE COMERCIO DE CARTAGENA').toUpperCase()}</div>
             <div class="ctg-sub-name">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
-            <div class="ctg-sub-name" style="font-size: 8pt; margin-top: 1px;">ENTIDADES SIN ANIMO DE LUCRO</div>
+            ${subtitulo ? `<div class="ctg-sub-name" style="font-size: 8pt; margin-top: 1px;">${subtitulo}</div>` : ''}
             <div class="ctg-meta">Fecha expedición: ${fecha}</div>
             <div class="ctg-receipt">Recibo No. ${recibo}, Valor 12100</div>
             <div class="ctg-code">CÓDIGO DE VERIFICACIÓN ${codigo}</div>
@@ -525,6 +542,7 @@ const TemplateEngine = {
     if (!textoLegal || textoLegal.includes('Aura y Home')) {
       textoLegal = `La persona jurídica ${razon} SI autorizó recibir notificaciones personales a través de correo electrónico, de conformidad con lo establecido en los artículos 291 del Código General del Proceso y 67 del Código de Procedimiento Administrativo y de lo Contencioso Administrativo.`;
     }
+    const subtitulo = this.getSubtitle(data);
 
     return `
       <div class="cc-page style-cali-authentic">
@@ -535,7 +553,7 @@ const TemplateEngine = {
           <div class="cali-titles-centered">
             <div class="cali-auth-name">${data.nombreCamara || 'Camara de Comercio de Cali'}</div>
             <div class="cali-auth-title">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
-            <div class="cali-auth-subtitle">ENTIDADES SIN ANIMO DE LUCRO</div>
+            ${subtitulo ? `<div class="cali-auth-subtitle">${subtitulo}</div>` : ''}
             <div class="cali-auth-date">Fecha expedición: ${fecha}</div>
             <div class="cali-auth-receipt">Recibo No. ${recibo}, Valor: $7.200</div>
             <div class="cali-auth-code">CODIGO DE VERIFICACIÓN: <strong>${codigo}</strong></div>
@@ -635,6 +653,7 @@ const TemplateEngine = {
     if (!textoLegal || textoLegal.includes('Aura y Home')) {
       textoLegal = `La persona jurídica <strong>${razon}</strong> SI autorizó para recibir notificaciones personales a través de correo electrónico, de conformidad con lo establecido en los artículos 291 del Código General del Proceso y 67 del Código de Procedimiento Administrativo y de lo Contencioso Administrativo.`;
     }
+    const subtitulo = this.getSubtitle(data);
 
     return `
       <div class="cc-page style-manizales">
@@ -642,7 +661,7 @@ const TemplateEngine = {
           <div class="bga-header-left">
             <div class="bga-main-title">${(data.nombreCamara || 'CÁMARA DE COMERCIO DE MANIZALES POR CALDAS').toUpperCase()}</div>
             <div class="bga-sub">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
-            <div class="bga-sub" style="font-size: 8pt; margin-top: 1px; font-weight: bold;">ENTIDADES SIN ANIMO DE LUCRO</div>
+            ${subtitulo ? `<div class="bga-sub" style="font-size: 8pt; margin-top: 1px; font-weight: bold;">${subtitulo}</div>` : ''}
             <div class="bga-meta">Fecha de expedición: ${fecha}</div>
             <div class="bga-receipt">Recibo No. ${recibo} &nbsp;&nbsp;&nbsp;&nbsp; Valor: $00</div>
             <div class="bga-code">CÓDIGO DE VERIFICACIÓN: <strong>${codigo}</strong></div>
@@ -743,6 +762,7 @@ const TemplateEngine = {
     if (!textoLegal || textoLegal.includes('Aura y Home')) {
       textoLegal = `La persona jurídica <strong>${razon}</strong> SI autorizó para recibir notificaciones personales a través de correo electrónico, de conformidad con lo establecido en los artículos 291 del Código General del Proceso y 67 del Código de Procedimiento Administrativo y de lo Contencioso Administrativo.`;
     }
+    const subtitulo = this.getSubtitle(data);
 
     return `
       <div class="cc-page style-uraba">
@@ -750,7 +770,7 @@ const TemplateEngine = {
           <div class="bga-header-left">
             <div class="bga-main-title">${(data.nombreCamara || 'CÁMARA DE COMERCIO DE URABÁ').toUpperCase()}</div>
             <div class="bga-sub">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
-            <div class="bga-sub" style="font-size: 8pt; margin-top: 1px; font-weight: bold;">ENTIDADES SIN ANIMO DE LUCRO</div>
+            ${subtitulo ? `<div class="bga-sub" style="font-size: 8pt; margin-top: 1px; font-weight: bold;">${subtitulo}</div>` : ''}
             <div class="bga-meta">Fecha de expedición: ${fecha}</div>
             <div class="bga-receipt">Recibo No. ${recibo}</div>
             <div class="bga-code">CÓDIGO DE VERIFICACIÓN: <strong>${codigo}</strong></div>
@@ -862,6 +882,7 @@ const TemplateEngine = {
       `CON FUNDAMENTO EN LA MATRÍCULA E INSCRIPCIONES EFECTUADAS EN EL REGISTRO MERCANTIL, LA CÁMARA DE COMERCIO CERTIFICA:`;
 
     const chamberName = (data.nombreCamara || chamber.name || 'CÁMARA DE COMERCIO').toUpperCase();
+    const subtitulo = this.getSubtitle(data);
 
     let headerHtml = '';
     if (isCenter) {
@@ -870,7 +891,7 @@ const TemplateEngine = {
           <img src="${logoSrc}" alt="${chamberName}" style="max-height: 75px; max-width: 220px; object-fit: contain; margin-bottom: 6px;">
           <div style="font-family: Arial, sans-serif; font-size: 11pt; font-weight: bold; color: #000;">${chamberName}</div>
           <div style="font-size: 9.5pt; font-weight: bold; margin-top: 2px;">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
-          <div style="font-size: 8pt; margin-top: 1px; font-weight: bold;">ENTIDADES SIN ANIMO DE LUCRO</div>
+          ${subtitulo ? `<div style="font-size: 8pt; margin-top: 1px; font-weight: bold;">${subtitulo}</div>` : ''}
           <div style="font-size: 8pt; margin-top: 4px;">Fecha expedición: ${fecha}</div>
           <div style="font-size: 8pt;">Recibo No. ${recibo}</div>
           <div style="font-size: 8.5pt; font-weight: bold; margin-top: 2px;">CÓDIGO DE VERIFICACIÓN ${codigo}</div>
@@ -882,7 +903,7 @@ const TemplateEngine = {
           <div class="bga-header-left">
             <div class="bga-main-title">${chamberName}</div>
             <div class="bga-sub">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
-            <div class="bga-sub" style="font-size: 8pt; margin-top: 1px; font-weight: bold;">ENTIDADES SIN ANIMO DE LUCRO</div>
+            ${subtitulo ? `<div class="bga-sub" style="font-size: 8pt; margin-top: 1px; font-weight: bold;">${subtitulo}</div>` : ''}
             <div class="bga-meta">LUGAR Y FECHA DE EXPEDICIÓN: ${(chamber.city || data.ciudad || 'COLOMBIA').toUpperCase()}, ${fecha}</div>
             <div class="bga-receipt">Recibo No. ${recibo}</div>
             <div class="bga-code">CÓDIGO DE VERIFICACIÓN: <strong>${codigo}</strong></div>
@@ -901,7 +922,7 @@ const TemplateEngine = {
           <div class="ctg-center-titles">
             <div class="ctg-main-name">${chamberName}</div>
             <div class="ctg-sub-name">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
-            <div class="ctg-sub-name" style="font-size: 8pt; margin-top: 1px;">ENTIDADES SIN ANIMO DE LUCRO</div>
+            ${subtitulo ? `<div class="ctg-sub-name" style="font-size: 8pt; margin-top: 1px;">${subtitulo}</div>` : ''}
             <div class="ctg-meta">Fecha expedición: ${fecha}</div>
             <div class="ctg-receipt">Recibo No. ${recibo}</div>
             <div class="ctg-code">CÓDIGO DE VERIFICACIÓN ${codigo}</div>

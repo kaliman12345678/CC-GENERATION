@@ -27,6 +27,8 @@ const AppState = {
     telefono2: 'No reportó',
     telefono3: 'No reportó',
     sitioWeb: 'No reportó',
+    incluirSinAnimoLucro: true,
+    subtituloEntidad: 'ENTIDADES SIN ANIMO DE LUCRO',
     direccionJudicial: 'CL 9 # 56-69 of 201',
     municipioJudicial: 'Cali - Valle',
     emailNotificacion: 'administracion@compramas.space',
@@ -136,8 +138,41 @@ function initFormInputs() {
   formElements.forEach(input => {
     if (input.id && input.id.startsWith('field-') && input.id !== 'field-camaraSeleccionada') {
       const key = input.id.replace('field-', '');
+
+      // Manejo especial para casillas de verificación (checkboxes)
+      if (input.type === 'checkbox') {
+        if (AppState.currentData[key] !== undefined) {
+          input.checked = AppState.currentData[key] !== false && AppState.currentData[key] !== 'false';
+        } else {
+          AppState.currentData[key] = input.checked;
+        }
+
+        if (key === 'incluirSinAnimoLucro') {
+          const txtInput = document.getElementById('field-subtituloEntidad');
+          if (txtInput) {
+            txtInput.disabled = !input.checked;
+            txtInput.style.opacity = input.checked ? '1' : '0.5';
+          }
+        }
+
+        input.onchange = (e) => {
+          AppState.currentData[key] = e.target.checked;
+          if (key === 'incluirSinAnimoLucro') {
+            const txtInput = document.getElementById('field-subtituloEntidad');
+            if (txtInput) {
+              txtInput.disabled = !e.target.checked;
+              txtInput.style.opacity = e.target.checked ? '1' : '0.5';
+            }
+          }
+          AppState.previewVerified = false;
+          updateActionButtonsState();
+          renderCurrentDocument();
+        };
+        return;
+      }
+
       if (AppState.currentData[key] !== undefined) {
-        input.value = AppState.currentData[key] || '';
+        input.value = AppState.currentData[key] !== null ? AppState.currentData[key] : '';
       } else {
         AppState.currentData[key] = input.value || '';
       }
