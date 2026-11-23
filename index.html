@@ -93,6 +93,19 @@
               </select>
             </div>
 
+            <div class="form-group" style="background: #f0fdf4; padding: 10px 12px; border-radius: 6px; border: 1.5px solid #16a34a; margin-bottom: 14px;">
+              <label class="form-label" for="field-modoCertificado" style="font-weight: 700; color: #166534; margin-bottom: 4px;">
+                Tipo de Certificado / Extensión (Requisito Meta y Auditorías):
+              </label>
+              <select id="field-modoCertificado" class="form-control" style="font-weight: 700; color: #0f172a; background: #ffffff;">
+                <option value="simple" selected>📄 Certificado 1 Página (Extracto Oficial — Página 1 de 1)</option>
+                <option value="completo">📑 Certificado Completo Oficial (3 Páginas — Para Meta / Licitaciones)</option>
+              </select>
+              <small style="color: #15803d; font-size: 11px;">
+                Para verificación de Meta: elija "3 Páginas" si requiere Representante Legal y Objeto Social, o "1 Página" con paginación 1 de 1 para evitar rechazo por archivo incompleto.
+              </small>
+            </div>
+
             <div class="form-accordion-title">1. Encabezado Oficial</div>
 
             <div class="form-group" style="margin-bottom: 12px;">
@@ -115,9 +128,16 @@
               </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="field-reciboNo">Recibo No.:</label>
-              <input type="text" id="field-reciboNo" class="form-control" value="0030458833">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="field-reciboNo">Recibo No.:</label>
+                <input type="text" id="field-reciboNo" class="form-control" value="0030458833">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="field-paginacionPersonalizada">Texto de Paginación en Pie:</label>
+                <input type="text" id="field-paginacionPersonalizada" class="form-control" value="Página: 1 de 1">
+              </div>
             </div>
 
             <div class="form-group" style="margin-bottom: 14px; background: #f8fafc; padding: 10px 12px; border-radius: 6px; border: 1px solid #cbd5e1;">
@@ -268,6 +288,44 @@
             <div class="form-group">
               <label class="form-label" for="field-textoNotificacion">Párrafo de Notificación Autorizada:</label>
               <textarea id="field-textoNotificacion" class="form-control" rows="4">La persona jurídica COMPRAMAS SI autorizó recibir notificaciones personales a  través de correo electrónico, de conformidad con lo establecido en los artículos 291  del Código General del Proceso y 67 del Código de Procedimiento Administrativo y de  lo Contencioso administrativo.</textarea>
+            </div>
+
+            <div class="form-accordion-title">6. Representación Legal y Objeto Social (Páginas 2 y 3)</div>
+
+            <div class="form-group">
+              <label class="form-label" for="field-nombreRepresentante">Nombre del Representante Legal Principal:</label>
+              <input type="text" id="field-nombreRepresentante" class="form-control" value="CARLOS ANDRÉS MENDOZA">
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="field-tipoIdentificacionRepresentante">Tipo Documento:</label>
+                <select id="field-tipoIdentificacionRepresentante" class="form-control">
+                  <option value="C.C." selected>Cédula de Ciudadanía (C.C.)</option>
+                  <option value="C.E.">Cédula de Extranjería (C.E.)</option>
+                  <option value="Pasaporte">Pasaporte</option>
+                  <option value="NIT">NIT</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="field-identificacionRepresentante">No. Identificación:</label>
+                <input type="text" id="field-identificacionRepresentante" class="form-control" value="1.098.765.432">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="field-vigencia">Vigencia / Duración de la Sociedad:</label>
+              <input type="text" id="field-vigencia" class="form-control" value="INDEFINIDA">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="field-objetoSocial">Objeto Social Principal (Actividades de la Empresa):</label>
+              <textarea id="field-objetoSocial" class="form-control" rows="3">LA ENTIDAD TIENE COMO OBJETO PRINCIPAL EL DESARROLLO INTEGRAL DE ACTIVIDADES COMERCIALES, INDUSTRIALES Y DE SERVICIOS; ASESORÍA, CONSULTORÍA, GESTIÓN Y EJECUCIÓN DE PROYECTOS, ASÍ COMO LA REALIZACIÓN DE TODOS LOS ACTOS Y CONTRATOS CIVILES O COMERCIALES DIRECTAMENTE RELACIONADOS CON SUS FINES SOCIALES Y PERMITIDOS POR LA LEY COLOMBIANA.</textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="field-facultadesRepresentante">Facultades del Representante Legal:</label>
+              <textarea id="field-facultadesRepresentante" class="form-control" rows="3">EL REPRESENTANTE LEGAL TIENE FACULTADES PLENAS Y GENERALES PARA DIRIGIR, ADMINISTRAR Y CELEBRAR TODOS LOS ACTOS Y CONTRATOS COMPRENDIDOS DENTRO DEL GIRO ORDINARIO DE LAS ACTIVIDADES SOCIALES SIN LÍMITE DE CUANTÍA, ASÍ COMO EJERCER LA REPRESENTACIÓN JUDICIAL Y EXTRAJUDICIAL ANTE CUALQUIER AUTORIDAD PÚBLICA, PRIVADA O JUDICIAL.</textarea>
             </div>
 
           </form>
@@ -585,13 +643,13 @@
   <script src="assets/libs/jspdf.umd.min.js"></script>
   <script src="assets/libs/html2canvas.min.js"></script>
   <script src="assets/libs/jszip.min.js"></script>
-  <script src="assets/js/template-image-data.js?v=20261122_1"></script>
-  <script src="assets/js/official-logos-data.js?v=20261122_1"></script>
-  <script src="assets/js/logos.js?v=20261122_1"></script>
-  <script src="assets/js/template-engine.js?v=20261122_1"></script>
-  <script src="assets/js/pdf-generator.js?v=20261122_1"></script>
-  <script src="assets/js/storage.js?v=20261122_1"></script>
-  <script src="assets/js/app.js?v=20261122_1"></script>
+  <script src="assets/js/template-image-data.js?v=20261123_1"></script>
+  <script src="assets/js/official-logos-data.js?v=20261123_1"></script>
+  <script src="assets/js/logos.js?v=20261123_1"></script>
+  <script src="assets/js/template-engine.js?v=20261123_1"></script>
+  <script src="assets/js/pdf-generator.js?v=20261123_1"></script>
+  <script src="assets/js/storage.js?v=20261123_1"></script>
+  <script src="assets/js/app.js?v=20261123_1"></script>
 
 </body>
 </html>

@@ -29,6 +29,14 @@ const AppState = {
     sitioWeb: 'No reportó',
     incluirSinAnimoLucro: true,
     subtituloEntidad: 'ENTIDADES SIN ANIMO DE LUCRO',
+    modoCertificado: 'simple',
+    paginacionPersonalizada: 'Página: 1 de 1',
+    vigencia: 'INDEFINIDA',
+    nombreRepresentante: 'CARLOS ANDRÉS MENDOZA',
+    tipoIdentificacionRepresentante: 'C.C.',
+    identificacionRepresentante: '1.098.765.432',
+    objetoSocial: 'LA ENTIDAD TIENE COMO OBJETO PRINCIPAL EL DESARROLLO INTEGRAL DE ACTIVIDADES COMERCIALES, INDUSTRIALES Y DE SERVICIOS; ASESORÍA, CONSULTORÍA, GESTIÓN Y EJECUCIÓN DE PROYECTOS, ASÍ COMO LA REALIZACIÓN DE TODOS LOS ACTOS Y CONTRATOS CIVILES O COMERCIALES DIRECTAMENTE RELACIONADOS CON SUS FINES SOCIALES Y PERMITIDOS POR LA LEY COLOMBIANA.',
+    facultadesRepresentante: 'EL REPRESENTANTE LEGAL TIENE FACULTADES PLENAS Y GENERALES PARA DIRIGIR, ADMINISTRAR Y CELEBRAR TODOS LOS ACTOS Y CONTRATOS COMPRENDIDOS DENTRO DEL GIRO ORDINARIO DE LAS ACTIVIDADES SOCIALES SIN LÍMITE DE CUANTÍA, ASÍ COMO EJERCER LA REPRESENTACIÓN JUDICIAL Y EXTRAJUDICIAL ANTE CUALQUIER AUTORIDAD PÚBLICA, PRIVADA O JUDICIAL.',
     direccionJudicial: 'CL 9 # 56-69 of 201',
     municipioJudicial: 'Cali - Valle',
     emailNotificacion: 'administracion@compramas.space',
@@ -179,6 +187,18 @@ function initFormInputs() {
 
       input.oninput = (e) => {
         AppState.currentData[key] = e.target.value;
+
+        // Manejo de cambio en Modo de Certificado (simple 1 pág vs completo 3 págs)
+        if (key === 'modoCertificado') {
+          const pagInput = document.getElementById('field-paginacionPersonalizada');
+          if (e.target.value === 'completo') {
+            AppState.currentData.paginacionPersonalizada = 'Página: 1 de 3';
+            if (pagInput) pagInput.value = 'Página: 1 de 3';
+          } else {
+            AppState.currentData.paginacionPersonalizada = 'Página: 1 de 1';
+            if (pagInput) pagInput.value = 'Página: 1 de 1';
+          }
+        }
         
         // 1. Sincronizar sinónimos de domicilio/ciudad
         if (key === 'domicilioPrincipal') {
@@ -252,6 +272,10 @@ function initFormInputs() {
         updateActionButtonsState();
         renderCurrentDocument();
       };
+
+      if (input.tagName === 'SELECT') {
+        input.onchange = input.oninput;
+      }
     }
   });
 

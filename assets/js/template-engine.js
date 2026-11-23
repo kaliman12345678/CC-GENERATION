@@ -71,6 +71,20 @@ const TemplateEngine = {
   },
 
   /**
+   * Obtiene la paginación oficial del documento (Página: 1 de 1 si es hoja única, o 1 de 3 si es completo)
+   * Evita el rechazo de Meta / auditorías por "documento incompleto" cuando solo contiene 1 página
+   */
+  getPagination(data, currentPage = 1, defaultTotal = 1) {
+    if (data.paginacionPersonalizada && String(data.paginacionPersonalizada).trim()) {
+      return String(data.paginacionPersonalizada).trim();
+    }
+    const isMultipagina = data.modoCertificado === 'completo' || data.modoMultipagina === true || data.modoMultipagina === 'true';
+    const total = isMultipagina ? 3 : (data.totalPaginas || defaultTotal || 1);
+    const current = currentPage || 1;
+    return `Página: ${current} de ${total}`;
+  },
+
+  /**
    * =========================================================================
    * 1. ESTILO CÁMARA DE COMERCIO DE BUCARAMANGA (IDÉNTICO A LA FOTO)
    * =========================================================================
@@ -174,7 +188,7 @@ const TemplateEngine = {
         </div>
 
         <div class="doc-footer-pagination">
-          Página: 1 de 7
+          ${this.getPagination(data, 1, 1)}
         </div>
       </div>
     `;
@@ -275,7 +289,7 @@ const TemplateEngine = {
         </div>
 
         <div class="doc-footer-pagination">
-          Página: 1 de 7
+          ${this.getPagination(data, 1, 1)}
         </div>
       </div>
     `;
@@ -386,7 +400,7 @@ const TemplateEngine = {
         </div>
 
         <div class="doc-footer-pagination">
-          Página: 1 de 7
+          ${this.getPagination(data, 1, 1)}
         </div>
       </div>
     `;
@@ -500,7 +514,7 @@ const TemplateEngine = {
         </div>
 
         <div class="doc-footer-pagination">
-          Página: 1 de 7
+          ${this.getPagination(data, 1, 1)}
         </div>
       </div>
     `;
@@ -611,7 +625,7 @@ const TemplateEngine = {
         </div>
 
         <div class="doc-footer-pagination">
-          Página: 1 de 7
+          ${this.getPagination(data, 1, 1)}
         </div>
       </div>
     `;
@@ -720,7 +734,7 @@ const TemplateEngine = {
         </div>
 
         <div class="doc-footer-pagination">
-          Página: 1 de 7
+          ${this.getPagination(data, 1, 1)}
         </div>
       </div>
     `;
@@ -829,7 +843,7 @@ const TemplateEngine = {
         </div>
 
         <div class="doc-footer-pagination">
-          Página: 1 de 7
+          ${this.getPagination(data, 1, 1)}
         </div>
       </div>
     `;
@@ -985,10 +999,132 @@ const TemplateEngine = {
         </div>
 
         <div class="doc-footer-pagination">
-          Página: 1 de 7
+          ${this.getPagination(data, 1, 1)}
         </div>
       </div>
     `;
+  },
+
+  /**
+   * Renderiza las páginas complementarias (Páginas 2 y 3) para el Certificado Completo Oficial (Meta / Auditorías)
+   */
+  renderAdditionalPages(data, chamber) {
+    const fecha = data.fechaExpedicion || this.formatDateByChamber(chamber.id || 'cali');
+    const recibo = data.reciboNo || this.generateReceiptNumber(chamber.id || 'cali');
+    const codigo = data.codigoVerificacion || this.generateVerificationCode(chamber.id || 'cali');
+    const razon = (data.razonSocial || 'COMPRAMAS').toUpperCase();
+    const nit = data.nit || '900421494-6';
+    const matricula = data.matricula || '812832-16';
+    const chamberName = (data.nombreCamara || chamber.name || 'CÁMARA DE COMERCIO').toUpperCase();
+    const vigencia = data.vigencia || 'INDEFINIDA';
+    const repNombre = (data.nombreRepresentante || `${razon} - REPRESENTANTE LEGAL`).toUpperCase();
+    const repDoc = data.identificacionRepresentante || '1.098.765.432';
+    const repTipoDoc = data.tipoIdentificacionRepresentante || 'C.C.';
+    
+    const objetoSocial = data.objetoSocial || 
+      `LA ENTIDAD TIENE COMO OBJETO PRINCIPAL EL DESARROLLO INTEGRAL DE ACTIVIDADES COMERCIALES, INDUSTRIALES Y DE SERVICIOS; ASESORÍA, CONSULTORÍA, GESTIÓN Y EJECUCIÓN DE PROYECTOS, ASÍ COMO LA REALIZACIÓN DE TODOS LOS ACTOS Y CONTRATOS CIVILES O COMERCIALES DIRECTAMENTE RELACIONADOS CON SUS FINES SOCIALES Y PERMITIDOS POR LA LEY COLOMBIANA.`;
+
+    const facultades = data.facultadesRepresentante || 
+      `EL REPRESENTANTE LEGAL TIENE FACULTADES PLENAS Y GENERALES PARA DIRIGIR, ADMINISTRAR Y CELEBRAR TODOS LOS ACTOS Y CONTRATOS COMPRENDIDOS DENTRO DEL GIRO ORDINARIO DE LAS ACTIVIDADES SOCIALES SIN LÍMITE DE CUANTÍA, ASÍ COMO EJERCER LA REPRESENTACIÓN JUDICIAL Y EXTRAJUDICIAL ANTE CUALQUIER AUTORIDAD PÚBLICA, PRIVADA O JUDICIAL.`;
+
+    // PÁGINA 2: Constitución, Reformas, Vigencia y Objeto Social
+    const page2 = `
+      <div class="cc-page style-${chamber.styleId || 'cali-authentic'}">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #000; padding-bottom: 6px; margin-bottom: 8px;">
+          <div>
+            <div style="font-weight: bold; font-size: 9.5pt;">${chamberName}</div>
+            <div style="font-size: 8pt; font-weight: bold;">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
+            <div style="font-size: 8pt;">RAZÓN SOCIAL: <strong>${razon}</strong> | NIT: <strong>${nit}</strong></div>
+          </div>
+          <div style="text-align: right; font-size: 7.5pt;">
+            <div>CÓDIGO: <strong>${codigo}</strong></div>
+            <div>FECHA: ${fecha}</div>
+            <div>RECIBO: ${recibo}</div>
+          </div>
+        </div>
+
+        <div class="section-heading-centered" style="margin-top: 10px;">CONSTITUCIÓN, INSCRIPCIÓN Y VIGENCIA</div>
+        <div class="standard-kv-list" style="margin-top: 6px;">
+          <div class="kv-row"><span class="kv-k">Acto de Constitución:</span><span class="kv-v">Documento Privado de Constitución debidamente registrado</span></div>
+          <div class="kv-row"><span class="kv-k">Matrícula / Inscripción No.:</span><span class="kv-v">${matricula}</span></div>
+          <div class="kv-row"><span class="kv-k">Estado Jurídico:</span><span class="kv-v"><strong>ACTIVA Y VIGENTE</strong></span></div>
+          <div class="kv-row"><span class="kv-k">Vigencia / Duración:</span><span class="kv-v"><strong>${vigencia.toUpperCase()}</strong></span></div>
+        </div>
+
+        <div class="dashed-separator">-------------------------------------------------------------------------------------------------------------------</div>
+
+        <div class="section-heading-centered" style="margin-top: 14px;">OBJETO SOCIAL DE LA ENTIDAD / SOCIEDAD</div>
+        <div style="font-size: 8.5pt; text-align: justify; line-height: 1.35; margin: 8px 0; font-family: 'Courier New', Courier, monospace;">
+          ${objetoSocial}
+        </div>
+
+        <div class="dashed-separator">-------------------------------------------------------------------------------------------------------------------</div>
+
+        <div class="section-heading-centered" style="margin-top: 14px;">CAPITAL Y PATRIMONIO</div>
+        <div class="standard-kv-list" style="margin-top: 6px;">
+          <div class="kv-row"><span class="kv-k">Estado Contable NIIF:</span><span class="kv-v">${data.grupoNiif || 'Grupo II'}</span></div>
+          <div class="kv-row"><span class="kv-k">Cumplimiento Registral:</span><span class="kv-v">Al día en la renovación de la matrícula mercantil / registro</span></div>
+        </div>
+
+        <div class="doc-footer-pagination" style="text-align: right; margin-top: 30px; font-size: 8pt; font-family: 'Courier New', Courier, monospace;">
+          ${this.getPagination(data, 2, 3)}
+        </div>
+      </div>
+    `;
+
+    // PÁGINA 3: Representación Legal, Facultades y Firma Digital Oficial
+    const page3 = `
+      <div class="cc-page style-${chamber.styleId || 'cali-authentic'}">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #000; padding-bottom: 6px; margin-bottom: 8px;">
+          <div>
+            <div style="font-weight: bold; font-size: 9.5pt;">${chamberName}</div>
+            <div style="font-size: 8pt; font-weight: bold;">CERTIFICADO DE EXISTENCIA Y REPRESENTACIÓN LEGAL</div>
+            <div style="font-size: 8pt;">RAZÓN SOCIAL: <strong>${razon}</strong> | NIT: <strong>${nit}</strong></div>
+          </div>
+          <div style="text-align: right; font-size: 7.5pt;">
+            <div>CÓDIGO: <strong>${codigo}</strong></div>
+            <div>FECHA: ${fecha}</div>
+            <div>RECIBO: ${recibo}</div>
+          </div>
+        </div>
+
+        <div class="section-heading-centered" style="margin-top: 10px;">ÓRGANOS DE ADMINISTRACIÓN Y REPRESENTACIÓN LEGAL</div>
+        <div class="standard-kv-list" style="margin-top: 6px;">
+          <div class="kv-row"><span class="kv-k">Cargo:</span><span class="kv-v"><strong>REPRESENTANTE LEGAL PRINCIPAL</strong></span></div>
+          <div class="kv-row"><span class="kv-k">Nombre Completo:</span><span class="kv-v"><strong>${repNombre}</strong></span></div>
+          <div class="kv-row"><span class="kv-k">Identificación:</span><span class="kv-v">${repTipoDoc} No. <strong>${repDoc}</strong></span></div>
+          <div class="kv-row"><span class="kv-k">Estado del Nombramiento:</span><span class="kv-v">Inscrito y vigente a la fecha de expedición</span></div>
+        </div>
+
+        <div class="dashed-separator">-------------------------------------------------------------------------------------------------------------------</div>
+
+        <div class="section-heading-centered" style="margin-top: 14px;">FACULTADES Y ATRIBUCIONES DEL REPRESENTANTE LEGAL</div>
+        <div style="font-size: 8.5pt; text-align: justify; line-height: 1.35; margin: 8px 0; font-family: 'Courier New', Courier, monospace;">
+          ${facultades}
+        </div>
+
+        <div class="dashed-separator">-------------------------------------------------------------------------------------------------------------------</div>
+
+        <div class="section-heading-centered" style="margin-top: 14px;">CERTIFICACIÓN FINAL Y FIRMA DIGITAL OFICIAL</div>
+        <div style="font-size: 7.8pt; text-align: justify; line-height: 1.3; margin: 8px 0;">
+          EL SECRETARIO GENERAL Y DIRECTOR DE REGISTROS PÚBLICOS DE LA CÁMARA DE COMERCIO CERTIFICA QUE EL PRESENTE DOCUMENTO CORRESPONDE A LA INFORMACIÓN Y MATRÍCULA EFECTUADA EN LOS REGISTROS PÚBLICOS A LA FECHA Y HORA DE SU EXPEDICIÓN.
+          <br><br>
+          DE CONFORMIDAD CON LO ESTABLECIDO EN EL DECRETO 2150 DE 1995 Y LA LEY 527 DE 1999, LA FIRMA MECÁNICA Y EL CÓDIGO DE VERIFICACIÓN AQUÍ CONSIGNADOS TIENEN PLENA VALIDEZ JURÍDICA Y EFICACIA PROBATORIA. ESTE CERTIFICADO FUE EMITIDO DIGITALMENTE Y PUEDE SER AUDITADO Y VERIFICADO EN LÍNEA INGRESANDO A WWW.CONFECAMARAS.ORG.CO O EN EL PORTAL OFICIAL DE LA CÁMARA.
+        </div>
+
+        <div style="margin-top: 25px; border-top: 1px solid #111; width: 280px; text-align: center; padding-top: 5px;">
+          <div style="font-size: 8.5pt; font-weight: bold;">SECRETARÍA GENERAL</div>
+          <div style="font-size: 8pt;">${chamberName}</div>
+          <div style="font-size: 7.5pt; color: #475569;">Firma Mecánica Autorizada — Certificación Digital Válida</div>
+        </div>
+
+        <div class="doc-footer-pagination" style="text-align: right; margin-top: 25px; font-size: 8pt; font-family: 'Courier New', Courier, monospace;">
+          ${this.getPagination(data, 3, 3)}
+        </div>
+      </div>
+    `;
+
+    return page2 + page3;
   },
 
   /**
@@ -997,27 +1133,42 @@ const TemplateEngine = {
   renderDocument(data) {
     const chamber = getChamberByCity(data.camaraSeleccionada || data.ciudadCompleta || data.ciudad);
     
+    let html = '';
     if (chamber.isCustom || chamber.styleId === 'custom') {
-      return this.renderCustomChamber(data, chamber);
+      html = this.renderCustomChamber(data, chamber);
+    } else {
+      switch (chamber.styleId) {
+        case 'bucaramanga':
+          html = this.renderBucaramanga(data);
+          break;
+        case 'barranquilla':
+          html = this.renderBarranquilla(data);
+          break;
+        case 'medellin':
+          html = this.renderMedellin(data);
+          break;
+        case 'cartagena':
+          html = this.renderCartagena(data);
+          break;
+        case 'manizales':
+          html = this.renderManizales ? this.renderManizales(data) : this.renderCustomChamber(data, chamber);
+          break;
+        case 'uraba':
+          html = this.renderUraba ? this.renderUraba(data) : this.renderCustomChamber(data, chamber);
+          break;
+        case 'cali':
+        default:
+          html = this.renderCali(data);
+          break;
+      }
     }
 
-    switch (chamber.styleId) {
-      case 'bucaramanga':
-        return this.renderBucaramanga(data);
-      case 'barranquilla':
-        return this.renderBarranquilla(data);
-      case 'medellin':
-        return this.renderMedellin(data);
-      case 'cartagena':
-        return this.renderCartagena(data);
-      case 'manizales':
-        return this.renderManizales ? this.renderManizales(data) : this.renderCustomChamber(data, chamber);
-      case 'uraba':
-        return this.renderUraba ? this.renderUraba(data) : this.renderCustomChamber(data, chamber);
-      case 'cali':
-      default:
-        return this.renderCali(data);
+    // Si el usuario seleccionó modo multipágina completo (para Meta / Verificación de Negocios)
+    if (data.modoCertificado === 'completo' || data.modoMultipagina === true || data.modoMultipagina === 'true') {
+      html += this.renderAdditionalPages(data, chamber);
     }
+
+    return html;
   }
 };
 
