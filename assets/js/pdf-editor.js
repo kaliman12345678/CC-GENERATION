@@ -347,13 +347,12 @@ const PDFEditorManager = {
         const yTop = bbox.y0 / scaleFactor;
         const width = (bbox.x1 - bbox.x0) / scaleFactor;
         const height = (bbox.y1 - bbox.y0) / scaleFactor;
-        const fontSize = Math.max(6.5, Math.min(28, height * 0.78));
-        const yBaseline = yTop + fontSize * 0.85;
 
-        // Intentar heredar fuente y negrita del bloque original en la misma posición
+        // Intentar heredar fuente, tamaño exacto y negrita del bloque original en la misma posición
         let fontFamily = 'helvetica';
         let isBold = false;
         let color = [17, 17, 17];
+        let fontSize = Math.max(7, Math.min(28, height * 0.92));
         const match = (pageData.originalRawBlocks || []).find(ob =>
           Math.abs(ob.yTop - yTop) < height * 0.9 &&
           ob.x < x + width && (ob.x + ob.width) > x
@@ -362,7 +361,11 @@ const PDFEditorManager = {
           fontFamily = match.fontFamily || 'helvetica';
           isBold = match.isBold || false;
           color = match.color || [17, 17, 17];
+          if (match.fontSize >= 5 && match.fontSize <= 40) {
+            fontSize = match.fontSize;
+          }
         }
+        const yBaseline = yTop + fontSize * 0.85;
 
         rawOcrItems.push({
           str: cleanText,
@@ -784,11 +787,15 @@ const PDFEditorManager = {
               #${idx + 1} ${b.isCustom ? '• Nuevo' : (b.isEdited ? '• Editado ✓' : `• ${b.fontFamily.toUpperCase()} ${Math.round(b.fontSize)}pt`)}
             </span>
             <div style="display: flex; gap: 4px; align-items: center;">
+              <select data-action="font-family" data-id="${b.id}" title="Tipo de fuente" style="font-size: 10.5px; padding: 1px 2px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff;">
+                <option value="helvetica" ${b.fontFamily === 'helvetica' ? 'selected' : ''}>Arial</option>
+                <option value="times" ${b.fontFamily === 'times' ? 'selected' : ''}>Times</option>
+                <option value="courier" ${b.fontFamily === 'courier' ? 'selected' : ''}>Courier</option>
+              </select>
               <button type="button" class="btn-block-bold ${b.isBold ? 'active' : ''}" data-action="toggle-bold" data-id="${b.id}" title="Negrita" style="font-weight: 800; font-size: 11px; padding: 1px 6px; border: 1px solid #cbd5e1; border-radius: 3px; cursor: pointer; background: ${b.isBold ? '#0284c7' : '#fff'}; color: ${b.isBold ? '#fff' : '#334155'};">B</button>
-              <input type="number" value="${Math.round(b.fontSize)}" min="5" max="72" data-action="font-size" data-id="${b.id}" title="Tamaño de letra (pt)" style="width: 42px; font-size: 11px; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 3px;">
-              <button type="button" data-action="apply" data-id="${b.id}" title="Aplicar cambios (Plumilla)" style="font-size: 11px; padding: 1px 6px; border: 1px solid #16a34a; background: #dcfce7; color: #15803d; border-radius: 3px; cursor: pointer; font-weight: 700;">✒️</button>
-              ${b.isEdited && !b.isCustom ? `<button type="button" data-action="reset" data-id="${b.id}" title="Deshacer cambio y restaurar original" style="font-size: 11px; padding: 1px 6px; border: 1px solid #f59e0b; background: #fef3c7; color: #b45309; border-radius: 3px; cursor: pointer; font-weight: 700;">↩️</button>` : ''}
-              ${b.isCustom ? `<button type="button" data-action="delete" data-id="${b.id}" title="Eliminar bloque" style="font-size: 11px; padding: 1px 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 3px; cursor: pointer;">✕</button>` : ''}
+              <input type="number" value="${Math.round(b.fontSize)}" min="5" max="72" data-action="font-size" data-id="${b.id}" title="Tamaño de letra (pt)" style="width: 40px; font-size: 11px; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 3px;">
+              <button type="button" data-action="apply" data-id="${b.id}" title="Confirmar / Aplicar cambio (Plumilla)" style="font-size: 11px; padding: 1px 6px; border: 1px solid #16a34a; background: #dcfce7; color: #15803d; border-radius: 3px; cursor: pointer; font-weight: 700;">✒️</button>
+              ${!b.isCustom ? `<button type="button" data-action="reset" data-id="${b.id}" title="Deshacer cambio y restaurar original" style="font-size: 11px; padding: 1px 6px; border: 1px solid #f59e0b; background: #fef3c7; color: #b45309; border-radius: 3px; cursor: pointer; font-weight: 700;">↩️</button>` : `<button type="button" data-action="delete" data-id="${b.id}" title="Eliminar bloque" style="font-size: 11px; padding: 1px 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 3px; cursor: pointer;">✕</button>`}
             </div>
           </div>
           <textarea class="pdf-block-input form-control" data-id="${b.id}" rows="${b.text.length > 65 ? 2 : 1}" style="font-size: 12.5px; padding: 5px 8px; resize: vertical;">${this.escapeHtml(b.text)}</textarea>
@@ -834,7 +841,15 @@ const PDFEditorManager = {
       const block = pageData.blocks.find(b => b.id === id);
       if (!block) return;
 
-      if (action === 'toggle-bold') {
+      if (action === 'font-family') {
+        btn.addEventListener('change', (e) => {
+          this.pushUndo(block);
+          block.fontFamily = e.target.value;
+          block.isEdited = true;
+          this.renderBlocksSidebar();
+          this.renderPreviewOverlay();
+        });
+      } else if (action === 'toggle-bold') {
         btn.addEventListener('click', () => {
           this.pushUndo(block);
           block.isBold = !block.isBold;
@@ -987,19 +1002,7 @@ const PDFEditorManager = {
       const isSelected = b.id === this.selectedBlockId;
 
       if (b.isEdited || b.isCustom) {
-        return `
-          <div class="pdf-overlay-item edited ${isSelected ? 'active' : ''}"
-               data-id="${b.id}"
-               title="Clic para editar este campo"
-               style="position: absolute; left: ${left}px; top: ${top}px; min-width: ${width + 2}px; height: ${height}px;
-                      background: #ffffff; color: ${colorCss}; font-family: ${fontCss};
-                      font-size: ${b.fontSize * displayScale}px; font-weight: ${b.isBold ? 'bold' : 'normal'};
-                      font-style: ${b.isItalic ? 'italic' : 'normal'}; line-height: 1.05;
-                      white-space: pre; padding: 0 1px; cursor: pointer; overflow: visible;
-                      outline: ${isSelected ? '2px solid #0284c7' : '1px dashed #16a34a'}; z-index: ${isSelected ? 20 : 10};">
-            ${this.escapeHtml(b.text)}
-          </div>
-        `;
+        return `<div class="pdf-overlay-item edited ${isSelected ? 'active' : ''}" data-id="${b.id}" title="Clic para editar este campo" style="position: absolute; left: ${left}px; top: ${top}px; min-width: ${width + 2}px; height: ${height}px; display: flex; align-items: center; background: #ffffff; color: ${colorCss}; font-family: ${fontCss}; font-size: ${b.fontSize * displayScale}px; font-weight: ${b.isBold ? 'bold' : 'normal'}; font-style: ${b.isItalic ? 'italic' : 'normal'}; line-height: 1; white-space: nowrap; padding: 0 1px; cursor: pointer; overflow: visible; outline: ${isSelected ? '2px solid #0284c7' : '1px dashed #16a34a'}; z-index: ${isSelected ? 20 : 10};">${this.escapeHtml(b.text)}</div>`;
       }
 
       return `
