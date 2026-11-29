@@ -263,11 +263,29 @@ const PDFEditorManager = {
     const isScanned = blocks.length === 0 && images.some(img => img.width > widthPt * 0.5 && img.height > heightPt * 0.5);
     const isGarbled = this.isTextGarbled(blocks);
 
+    // Construir fondo limpio SIN texto original (borra fillText/strokeText nativos y limpia glifos residuales)
+    const noTextCanvas = document.createElement('canvas');
+    noTextCanvas.width = tempCanvas.width;
+    noTextCanvas.height = tempCanvas.height;
+    const noTextCtx = noTextCanvas.getContext('2d');
+    const origFillText = noTextCtx.fillText.bind(noTextCtx);
+    const origStrokeText = noTextCtx.strokeText.bind(noTextCtx);
+    noTextCtx.fillText = () => {};
+    noTextCtx.strokeText = () => {};
+    await page.render({ canvasContext: noTextCtx, viewport: renderVp }).promise;
+    noTextCtx.fillText = origFillText;
+    noTextCtx.strokeText = origStrokeText;
+
+    if (blocks.length > 0) {
+      this.eraseResidualGlyphs(noTextCtx, blocks, 2.2);
+    }
+
     this.pagesData[pageNum] = {
       pageNum,
       widthPt,
       heightPt,
       renderScaleToPt: 2.2,
+      normScale,
       blocks,
       originalRawBlocks: blocks,
       graphics,
@@ -275,8 +293,50 @@ const PDFEditorManager = {
       isScanned,
       isGarbled,
       ocrCompleted: false,
-      bgDataUrl: tempCanvas.toDataURL('image/png')
+      bgDataUrl: tempCanvas.toDataURL('image/png'),
+      bgNoTextDataUrl: noTextCanvas.toDataURL('image/png')
     };
+  },
+
+  /**
+   * Borra únicamente los píxeles de texto residuales (glifos vectoriales o escaneo) sobre el canvas limpio
+   */
+  eraseResidualGlyphs(ctx, blocks, scale) {
+    if (!ctx || !blocks || blocks.length === 0) return;
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+
+    for (const b of blocks) {
+      if (b.isCustom) continue;
+      const bx = Math.max(0, Math.floor(b.x * scale) - 1);
+      const by = Math.max(0, Math.floor((b.yBaseline - b.fontSize * 0.85) * scale));
+      const bw = Math.min(w - bx, Math.ceil(b.width * scale) + 3);
+      const bh = Math.min(h - by, Math.ceil(b.fontSize * 1.08 * scale));
+      if (bw <= 1 || bh <= 1) continue;
+
+      const imgData = ctx.getImageData(bx, by, bw, bh);
+      const data = imgData.data;
+
+      // Detectar si hay tinta oscura dentro del bloque (significa que era glifo vectorial o escaneo)
+      let darkCount = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] < 160 && data[i + 1] < 160 && data[i + 2] < 160 && data[i + 3] > 80) {
+          darkCount++;
+        }
+      }
+      if (darkCount === 0) continue;
+
+      // Muestrear color de fondo del borde superior-izquierdo del bloque
+      let bgR = 255, bgG = 255, bgB = 255;
+      const sampleY = Math.max(0, by - 2);
+      const sampleData = ctx.getImageData(bx, sampleY, 1, 1).data;
+      if (sampleData[3] > 200 && sampleData[0] > 180 && sampleData[1] > 180 && sampleData[2] > 180) {
+        bgR = sampleData[0]; bgG = sampleData[1]; bgB = sampleData[2];
+      }
+
+      ctx.fillStyle = `rgb(${bgR}, ${bgG}, ${bgB})`;
+      ctx.fillRect(bx, by, bw, bh);
+    }
   },
 
   /**
@@ -400,6 +460,24 @@ const PDFEditorManager = {
       });
 
       if (newBlocks.length > 0) {
+        // Si el PDF era escaneado o tenía glifos vectoriales, limpiar esos bloques de bgNoTextDataUrl
+        if (pageData.bgNoTextDataUrl) {
+          await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              const c = document.createElement('canvas');
+              c.width = img.width;
+              c.height = img.height;
+              const ctx = c.getContext('2d');
+              ctx.drawImage(img, 0, 0);
+              this.eraseResidualGlyphs(ctx, newBlocks, scaleFactor);
+              pageData.bgNoTextDataUrl = c.toDataURL('image/png');
+              resolve();
+            };
+            img.onerror = resolve;
+            img.src = pageData.bgNoTextDataUrl;
+          });
+        }
         pageData.blocks = newBlocks;
         pageData.isGarbled = false;
         pageData.isScanned = false;
@@ -1007,7 +1085,7 @@ const PDFEditorManager = {
     stage.style.width = `${wPx}px`;
     stage.style.height = `${hPx}px`;
     stage.style.position = 'relative';
-    stage.style.backgroundImage = `url(${pageData.bgDataUrl})`;
+    stage.style.backgroundImage = `url(${pageData.bgNoTextDataUrl || pageData.bgDataUrl})`;
     stage.style.backgroundSize = '100% 100%';
     stage.style.backgroundColor = '#ffffff';
     stage.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
@@ -1021,19 +1099,7 @@ const PDFEditorManager = {
       const colorCss = `rgb(${b.color[0]}, ${b.color[1]}, ${b.color[2]})`;
       const isSelected = b.id === this.selectedBlockId;
 
-      if (b.isEdited || b.isCustom) {
-        return `<div class="pdf-overlay-item edited ${isSelected ? 'active' : ''}" data-id="${b.id}" title="Clic para editar este campo" style="position: absolute; left: ${left}px; top: ${top}px; min-width: ${width + 2}px; height: ${height}px; display: flex; align-items: center; background: #ffffff; color: ${colorCss}; font-family: ${fontCss}; font-size: ${b.fontSize * displayScale}px; font-weight: ${b.isBold ? 'bold' : 'normal'}; font-style: ${b.isItalic ? 'italic' : 'normal'}; line-height: 1; white-space: nowrap; padding: 0; cursor: pointer; overflow: visible; outline: ${isSelected ? '1.5px solid #0284c7' : 'none'}; z-index: ${isSelected ? 20 : 10};">${this.escapeHtml(b.text)}</div>`;
-      }
-
-      return `
-        <div class="pdf-overlay-item ${isSelected ? 'active' : ''}"
-             data-id="${b.id}"
-             title="Clic para editar: ${this.escapeHtml(b.text.slice(0, 40))}"
-             style="position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px;
-                    cursor: pointer; outline: ${isSelected ? '2px solid #0284c7' : 'none'};
-                    background: ${isSelected ? 'rgba(2, 132, 199, 0.12)' : 'transparent'}; z-index: 5;">
-        </div>
-      `;
+      return `<div class="pdf-overlay-item ${b.isEdited ? 'edited' : ''} ${isSelected ? 'active' : ''}" data-id="${b.id}" title="Clic para editar: ${this.escapeHtml(b.text.slice(0, 40))}" style="position: absolute; left: ${left}px; top: ${top}px; min-width: ${width}px; height: ${height}px; display: flex; align-items: center; background: ${isSelected ? 'rgba(2, 132, 199, 0.08)' : 'transparent'}; color: ${colorCss}; font-family: ${fontCss}; font-size: ${b.fontSize * displayScale}px; font-weight: ${b.isBold ? 'bold' : 'normal'}; font-style: ${b.isItalic ? 'italic' : 'normal'}; line-height: 1; white-space: nowrap; padding: 0; cursor: pointer; overflow: visible; outline: ${isSelected ? '1.5px solid #0284c7' : 'none'}; z-index: ${isSelected ? 20 : 10};">${this.escapeHtml(b.text)}</div>`;
     }).join('');
 
     stage.innerHTML = overlaysHtml;
