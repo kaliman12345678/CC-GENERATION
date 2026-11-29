@@ -525,6 +525,27 @@ body {
 .toast-notification { position: fixed; bottom: 24px; right: 24px; background: #1e293b; color: white; padding: 14px 20px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 9999; transform: translateY(100px); opacity: 0; transition: all 0.3s ease; }
 .toast-notification.show { transform: translateY(0); opacity: 1; }
 
+/* EDITOR UNIVERSAL DE PDF */
+.pdf-dropzone {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  border: 2.5px dashed #0284c7;
+  border-radius: 12px;
+  background: #f0f9ff;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+.pdf-dropzone.dragover {
+  background: #e0f2fe;
+  border-color: #0369a1;
+  transform: scale(1.01);
+}
+.pdf-overlay-item:hover {
+  outline: 1.5px dashed #0284c7 !important;
+  background: rgba(2, 132, 199, 0.08) !important;
+}
+
 @media print {
   body * { visibility: hidden; }
   .preview-container, .preview-container * { visibility: visible; }

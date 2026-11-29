@@ -28,6 +28,9 @@
       <button class="nav-tab-btn" data-target="view-templates">
         <span>🎨 Gestor de Plantillas y Logos</span>
       </button>
+      <button class="nav-tab-btn" data-target="view-pdf-editor">
+        <span>✏️ Editor de PDF</span>
+      </button>
       <button class="nav-tab-btn" data-target="view-history">
         <span>🗄️ Historial de Documentos</span>
       </button>
@@ -581,6 +584,106 @@
       </div>
     </section>
 
+    <!-- SECCIÓN: EDITOR UNIVERSAL DE PDF -->
+    <section id="view-pdf-editor" class="view-section">
+      <!-- Pantalla de carga inicial -->
+      <div id="pdf-editor-upload-screen" class="bulk-card" style="text-align: center; padding: 45px 25px;">
+        <h2 style="font-size: 22px; font-weight: 800; color: #003366; margin-bottom: 8px;">✏️ Editor Universal de Documentos PDF</h2>
+        <p style="font-size: 14px; color: #475569; max-width: 650px; margin: 0 auto 24px auto;">
+          Sube <strong>cualquier archivo PDF</strong> (facturas, contratos, certificados, cartas, documentos legales). El sistema abrirá todos los campos para editarlos en vivo y descargará un <strong>PDF legítimo 100% de texto vectorial</strong> (sin imagen JPG).
+        </p>
+
+        <div id="pdf-editor-dropzone" class="pdf-dropzone">
+          <div style="font-size: 46px; margin-bottom: 10px;">📄</div>
+          <div style="font-size: 16px; font-weight: 700; color: #003366; margin-bottom: 6px;">
+            Arrastra tu archivo PDF aquí
+          </div>
+          <div style="font-size: 13px; color: #64748b; margin-bottom: 16px;">
+            o haz clic en el botón para seleccionarlo desde tu equipo
+          </div>
+          <button type="button" id="pdf-editor-select-btn" class="btn-mandatory btn-export" style="display: inline-flex; align-items: center; gap: 8px;">
+            📂 Seleccionar Archivo PDF
+          </button>
+          <input type="file" id="pdf-editor-input" accept="application/pdf,.pdf" style="display: none;">
+        </div>
+      </div>
+
+      <!-- Workspace de edición (se muestra al cargar el PDF) -->
+      <div id="pdf-editor-workspace" style="display: none;">
+        <div class="mandatory-actions-card" style="margin-bottom: 16px; background: #f8fafc; border-color: #0284c7;">
+          <div class="actions-badge-title">
+            <span class="actions-badge" style="background: #0284c7;">Editor Activo</span>
+            <div>
+              <strong id="pdf-editor-filename" style="color:#003366; font-size: 15px;">documento.pdf</strong>
+              <span id="pdf-editor-blocks-count" style="font-size: 12px; color: #475569; margin-left: 8px;"></span>
+            </div>
+          </div>
+
+          <div class="actions-group">
+            <button type="button" id="btn-editor-add-text" class="btn-mandatory btn-edit">
+              <span>➕ Agregar Texto</span>
+            </button>
+            <button type="button" id="btn-editor-upload-new" class="btn-mandatory btn-preview">
+              <span>🔄 Subir Otro PDF</span>
+            </button>
+            <button type="button" id="btn-editor-download" class="btn-mandatory btn-download">
+              <span>⬇️ [ DESCARGAR PDF EDITADO ]</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="pdf-editor-scan-warning" style="display: none; background: #fef3c7; border: 1.5px solid #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 13px;">
+          ⚠️ <strong>Documento escaneado detectado:</strong> El PDF original es una imagen sin texto nativo. Puede usar el botón <strong>"➕ Agregar Texto"</strong> para superponer texto vectorial seleccionable.
+        </div>
+
+        <div class="generator-grid">
+          <!-- Panel izquierdo: Buscador y lista de campos -->
+          <div class="form-panel" style="display: flex; flex-direction: column;">
+            <div class="panel-header" style="margin-bottom: 10px;">
+              <span>📝 Campos y Textos Detectados</span>
+            </div>
+
+            <div style="margin-bottom: 10px;">
+              <input type="text" id="pdf-editor-search" class="form-control" placeholder="🔍 Buscar palabra, NIT, fecha o nombre..." style="margin-bottom: 6px;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #334155; cursor: pointer; user-select: none;">
+                <input type="checkbox" id="pdf-editor-filter-edited"> Mostrar solo campos editados
+              </label>
+            </div>
+
+            <div id="pdf-editor-blocks-list" style="flex: 1; overflow-y: auto; max-height: 750px; padding-right: 4px;">
+              <!-- Bloques editables -->
+            </div>
+          </div>
+
+          <!-- Panel derecho: Vista previa interactiva -->
+          <div class="preview-container">
+            <div class="preview-toolbar">
+              <div class="toolbar-controls">
+                <button type="button" id="btn-editor-zoom-out" class="toolbar-btn" title="Alejar">🔍-</button>
+                <span id="pdf-editor-zoom-display" style="font-size: 13px; font-weight: bold; width: 45px; text-align: center;">100%</span>
+                <button type="button" id="btn-editor-zoom-in" class="toolbar-btn" title="Acercar">🔍+</button>
+                <button type="button" id="btn-editor-zoom-reset" class="toolbar-btn" title="Restablecer">100%</button>
+              </div>
+
+              <div class="toolbar-controls">
+                <button type="button" id="btn-editor-prev-page" class="toolbar-btn">◀ Anterior</button>
+                <span id="pdf-editor-page-indicator" class="page-indicator">Página 1 de 1</span>
+                <button type="button" id="btn-editor-next-page" class="toolbar-btn">Siguiente ▶</button>
+              </div>
+
+              <div style="font-size: 12px; color: #cbd5e1;">
+                💡 Haz clic en cualquier texto de la hoja para editarlo
+              </div>
+            </div>
+
+            <div style="overflow: auto; padding: 20px; display: flex; justify-content: center; align-items: flex-start; min-height: 750px;">
+              <div id="pdf-editor-page-stage"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- SECCIÓN 3: HISTORIAL DE DOCUMENTOS -->
     <section id="view-history" class="view-section">
       <div class="bulk-card">
@@ -643,13 +746,15 @@
   <script src="assets/libs/jspdf.umd.min.js"></script>
   <script src="assets/libs/html2canvas.min.js"></script>
   <script src="assets/libs/jszip.min.js"></script>
-  <script src="assets/js/template-image-data.js?v=20261123_1"></script>
-  <script src="assets/js/official-logos-data.js?v=20261123_1"></script>
-  <script src="assets/js/logos.js?v=20261123_1"></script>
-  <script src="assets/js/template-engine.js?v=20261123_1"></script>
-  <script src="assets/js/pdf-generator.js?v=20261123_1"></script>
-  <script src="assets/js/storage.js?v=20261123_1"></script>
-  <script src="assets/js/app.js?v=20261123_1"></script>
+  <script src="assets/libs/pdf.min.js"></script>
+  <script src="assets/js/template-image-data.js?v=20261128_1"></script>
+  <script src="assets/js/official-logos-data.js?v=20261128_1"></script>
+  <script src="assets/js/logos.js?v=20261128_1"></script>
+  <script src="assets/js/template-engine.js?v=20261128_1"></script>
+  <script src="assets/js/pdf-generator.js?v=20261128_1"></script>
+  <script src="assets/js/pdf-editor.js?v=20261128_1"></script>
+  <script src="assets/js/storage.js?v=20261128_1"></script>
+  <script src="assets/js/app.js?v=20261128_1"></script>
 
 </body>
 </html>

@@ -83,6 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initPreviewControls();
   initBulkView();
   initTemplateManager();
+  if (window.PDFEditorManager) PDFEditorManager.init();
   renderHistoryTable();
 });
 
