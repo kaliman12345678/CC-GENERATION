@@ -338,23 +338,33 @@ const PDFEditorManager = {
       const ocrWords = (data?.words && data.words.length > 0) ? data.words : (data?.lines || []);
       const rawOcrItems = [];
 
-      ocrWords.forEach((w) => {
-        const cleanText = (w.text || '').replace(/\s+/g, ' ').trim();
-        if (!cleanText) return;
+      // Calcular altura representativa por renglón para que todas las palabras de una misma línea tengan el mismo tamaño real
+      const wordBoxes = ocrWords
+        .map(w => ({
+          text: (w.text || '').replace(/\s+/g, ' ').trim(),
+          bbox: w.bbox,
+          lineBbox: w.line?.bbox || w.bbox
+        }))
+        .filter(item => item.text.length > 0);
 
+      wordBoxes.forEach((w) => {
         const bbox = w.bbox;
         const x = bbox.x0 / scaleFactor;
         const yTop = bbox.y0 / scaleFactor;
         const width = (bbox.x1 - bbox.x0) / scaleFactor;
         const height = (bbox.y1 - bbox.y0) / scaleFactor;
 
+        // Altura de la línea completa (incluyendo ascendentes/descendentes) para estimar el pt real
+        const lineH = ((w.lineBbox.y1 - w.lineBbox.y0) / scaleFactor) || height;
+        const estimatedPt = Math.round((Math.max(height, lineH * 0.92) / 0.82) * 2) / 2;
+
         // Intentar heredar fuente, tamaño exacto y negrita del bloque original en la misma posición
         let fontFamily = 'helvetica';
         let isBold = false;
         let color = [17, 17, 17];
-        let fontSize = Math.max(7, Math.min(28, height * 0.92));
+        let fontSize = Math.max(7.5, Math.min(28, estimatedPt));
         const match = (pageData.originalRawBlocks || []).find(ob =>
-          Math.abs(ob.yTop - yTop) < height * 0.9 &&
+          Math.abs(ob.yTop - yTop) < Math.max(height, lineH) * 0.9 &&
           ob.x < x + width && (ob.x + ob.width) > x
         );
         if (match) {
@@ -362,13 +372,13 @@ const PDFEditorManager = {
           isBold = match.isBold || false;
           color = match.color || [17, 17, 17];
           if (match.fontSize >= 5 && match.fontSize <= 40) {
-            fontSize = match.fontSize;
+            fontSize = Math.round(match.fontSize * 2) / 2;
           }
         }
         const yBaseline = yTop + fontSize * 0.85;
 
         rawOcrItems.push({
-          str: cleanText,
+          str: w.text,
           x,
           yBaseline,
           yTop,
@@ -382,7 +392,12 @@ const PDFEditorManager = {
       });
 
       const newBlocks = this.groupTextItemsIntoBlocks(rawOcrItems, pageNum);
-      newBlocks.forEach((b, i) => { b.id = `p${pageNum}_ocr_${i}`; });
+      newBlocks.forEach((b, i) => {
+        b.id = `p${pageNum}_ocr_${i}`;
+        b.originalFontFamily = b.fontFamily;
+        b.originalIsBold = b.isBold;
+        b.originalFontSize = b.fontSize;
+      });
 
       if (newBlocks.length > 0) {
         pageData.blocks = newBlocks;
@@ -793,7 +808,7 @@ const PDFEditorManager = {
                 <option value="courier" ${b.fontFamily === 'courier' ? 'selected' : ''}>Courier</option>
               </select>
               <button type="button" class="btn-block-bold ${b.isBold ? 'active' : ''}" data-action="toggle-bold" data-id="${b.id}" title="Negrita" style="font-weight: 800; font-size: 11px; padding: 1px 6px; border: 1px solid #cbd5e1; border-radius: 3px; cursor: pointer; background: ${b.isBold ? '#0284c7' : '#fff'}; color: ${b.isBold ? '#fff' : '#334155'};">B</button>
-              <input type="number" value="${Math.round(b.fontSize)}" min="5" max="72" data-action="font-size" data-id="${b.id}" title="Tamaño de letra (pt)" style="width: 40px; font-size: 11px; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 3px;">
+              <input type="number" value="${+b.fontSize.toFixed(1)}" step="0.5" min="5" max="72" data-action="font-size" data-id="${b.id}" title="Tamaño de letra (pt)" style="width: 44px; font-size: 11px; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 3px;">
               <button type="button" data-action="apply" data-id="${b.id}" title="Confirmar / Aplicar cambio (Plumilla)" style="font-size: 11px; padding: 1px 6px; border: 1px solid #16a34a; background: #dcfce7; color: #15803d; border-radius: 3px; cursor: pointer; font-weight: 700;">✒️</button>
               ${!b.isCustom ? `<button type="button" data-action="reset" data-id="${b.id}" title="Deshacer cambio y restaurar original" style="font-size: 11px; padding: 1px 6px; border: 1px solid #f59e0b; background: #fef3c7; color: #b45309; border-radius: 3px; cursor: pointer; font-weight: 700;">↩️</button>` : `<button type="button" data-action="delete" data-id="${b.id}" title="Eliminar bloque" style="font-size: 11px; padding: 1px 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 3px; cursor: pointer;">✕</button>`}
             </div>
@@ -874,7 +889,8 @@ const PDFEditorManager = {
             this.pushUndo(block);
             block.text = ta.value;
           }
-          block.isEdited = block.text !== block.originalText || block.isCustom;
+          block.isEdited = block.text !== block.originalText || block.isCustom || block.fontFamily !== block.originalFontFamily || block.isBold !== block.originalIsBold || block.fontSize !== block.originalFontSize;
+          this.selectedBlockId = null;
           this.renderBlocksSidebar();
           this.renderPreviewOverlay();
           showToast('✒️ Cambio aplicado al documento.');
@@ -883,7 +899,11 @@ const PDFEditorManager = {
         btn.addEventListener('click', () => {
           this.pushUndo(block);
           block.text = block.originalText;
+          if (block.originalFontFamily) block.fontFamily = block.originalFontFamily;
+          if (block.originalIsBold !== undefined) block.isBold = block.originalIsBold;
+          if (block.originalFontSize !== undefined) block.fontSize = block.originalFontSize;
           block.isEdited = false;
+          this.selectedBlockId = null;
           this.renderBlocksSidebar();
           this.renderPreviewOverlay();
           showToast('↩️ Campo restaurado al texto original.');
@@ -994,7 +1014,7 @@ const PDFEditorManager = {
 
     const overlaysHtml = pageData.blocks.map(b => {
       const left = b.x * displayScale;
-      const top = b.yTop * displayScale;
+      const top = (b.yBaseline - b.fontSize * 0.88) * displayScale;
       const width = Math.max(b.width * displayScale, 20);
       const height = Math.max(b.fontSize * 1.15 * displayScale, 11);
       const fontCss = b.fontFamily === 'courier' ? '"Courier New", Courier, monospace' : (b.fontFamily === 'times' ? '"Times New Roman", Times, serif' : 'Arial, Helvetica, sans-serif');
@@ -1002,7 +1022,7 @@ const PDFEditorManager = {
       const isSelected = b.id === this.selectedBlockId;
 
       if (b.isEdited || b.isCustom) {
-        return `<div class="pdf-overlay-item edited ${isSelected ? 'active' : ''}" data-id="${b.id}" title="Clic para editar este campo" style="position: absolute; left: ${left}px; top: ${top}px; min-width: ${width + 2}px; height: ${height}px; display: flex; align-items: center; background: #ffffff; color: ${colorCss}; font-family: ${fontCss}; font-size: ${b.fontSize * displayScale}px; font-weight: ${b.isBold ? 'bold' : 'normal'}; font-style: ${b.isItalic ? 'italic' : 'normal'}; line-height: 1; white-space: nowrap; padding: 0 1px; cursor: pointer; overflow: visible; outline: ${isSelected ? '2px solid #0284c7' : '1px dashed #16a34a'}; z-index: ${isSelected ? 20 : 10};">${this.escapeHtml(b.text)}</div>`;
+        return `<div class="pdf-overlay-item edited ${isSelected ? 'active' : ''}" data-id="${b.id}" title="Clic para editar este campo" style="position: absolute; left: ${left}px; top: ${top}px; min-width: ${width + 2}px; height: ${height}px; display: flex; align-items: center; background: #ffffff; color: ${colorCss}; font-family: ${fontCss}; font-size: ${b.fontSize * displayScale}px; font-weight: ${b.isBold ? 'bold' : 'normal'}; font-style: ${b.isItalic ? 'italic' : 'normal'}; line-height: 1; white-space: nowrap; padding: 0; cursor: pointer; overflow: visible; outline: ${isSelected ? '1.5px solid #0284c7' : 'none'}; z-index: ${isSelected ? 20 : 10};">${this.escapeHtml(b.text)}</div>`;
       }
 
       return `
