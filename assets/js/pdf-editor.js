@@ -60,6 +60,10 @@ const PDFEditorManager = {
     }
 
     // Controles de la barra superior del editor
+    document.getElementById('btn-editor-ocr')?.addEventListener('click', async () => {
+      await this.runOCROnPage(this.currentPage);
+    });
+
     document.getElementById('btn-editor-upload-new')?.addEventListener('click', () => {
       this.resetEditor();
     });
@@ -159,8 +163,15 @@ const PDFEditorManager = {
       }
 
       await this.renderActivePage();
-      const firstPageBlocks = this.pagesData[1]?.blocks?.length || 0;
-      showToast(`✓ PDF cargado (${this.totalPages} pág${this.totalPages > 1 ? 's' : ''}, ${firstPageBlocks} bloques editables en pág. 1).`);
+      const firstPage = this.pagesData[1];
+      const firstPageBlocks = firstPage?.blocks?.length || 0;
+
+      if (firstPage && (firstPage.isGarbled || firstPage.isScanned)) {
+        showToast('Codificación cifrada o imagen detectada. Leyendo texto real con OCR...');
+        await this.runOCROnPage(1);
+      } else {
+        showToast(`✓ PDF cargado (${this.totalPages} pág${this.totalPages > 1 ? 's' : ''}, ${firstPageBlocks} bloques editables en pág. 1).`);
+      }
     } catch (err) {
       console.error('Error leyendo PDF:', err);
       alert('No se pudo leer el archivo PDF: ' + err.message);
@@ -173,7 +184,10 @@ const PDFEditorManager = {
    */
   async parsePage(pageNum) {
     const page = await this.pdfDoc.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 1.0 });
+    const rawViewport = page.getViewport({ scale: 1.0 });
+    // Normalizar páginas con UserUnit o escala interna gigante (ej: 12240pt -> 612pt)
+    const normScale = rawViewport.width > 1200 ? (612 / rawViewport.width) : 1.0;
+    const viewport = page.getViewport({ scale: normScale });
     const widthPt = viewport.width;
     const heightPt = viewport.height;
 
@@ -181,9 +195,9 @@ const PDFEditorManager = {
     const textContent = await page.getTextContent();
     const styles = textContent.styles || {};
 
-    // Renderizado oculto rápido para asegurar que page.objs decodifique todas las imágenes/fuentes
+    // Renderizado de alta nitidez (2.2x sobre tamaño normalizado) para vista previa y OCR preciso
     const tempCanvas = document.createElement('canvas');
-    const renderScale = 1.5;
+    const renderScale = normScale * 2.2;
     const renderVp = page.getViewport({ scale: renderScale });
     tempCanvas.width = Math.ceil(renderVp.width);
     tempCanvas.height = Math.ceil(renderVp.height);
@@ -198,15 +212,14 @@ const PDFEditorManager = {
     for (let i = 0; i < textContent.items.length; i++) {
       const item = textContent.items[i];
       if (!item.str || item.str.trim() === '') {
-        // Ignorar espacios sueltos vacíos al inicio, se manejan al agrupar
         if (!item.str) continue;
       }
 
       const tx = window.pdfjsLib.Util.transform(viewport.transform, item.transform);
       const x = tx[4];
       const yBaseline = tx[5];
-      const fontSize = Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || item.height || 10;
-      const width = item.width || (item.str.length * fontSize * 0.5);
+      const fontSize = Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || ((item.height || 10) * normScale);
+      const width = (item.width ? item.width * normScale : (item.str.length * fontSize * 0.5));
 
       const styleObj = styles[item.fontName] || {};
       const fontDesc = `${item.fontName || ''} ${styleObj.fontFamily || ''}`.toLowerCase();
@@ -220,8 +233,6 @@ const PDFEditorManager = {
 
       const isBold = /bold|black|heavy|700|800|900|demi|semibold/i.test(fontDesc);
       const isItalic = /italic|oblique/i.test(fontDesc);
-
-      // Muestrear color cercano si no vino en operator list
       const color = textColors[i] || [17, 17, 17];
 
       rawItems.push({
@@ -241,19 +252,154 @@ const PDFEditorManager = {
     // 4. Agrupar ítems contiguos en la misma línea en bloques coherentes editables
     const blocks = this.groupTextItemsIntoBlocks(rawItems, pageNum);
 
-    // Detectar si es un PDF escaneado (sin texto y con imagen grande)
-    const isScanned = blocks.length === 0 && images.some(img => img.width > widthPt * 0.6 && img.height > heightPt * 0.6);
+    // Detectar si es un PDF escaneado o si tiene codificación cifrada / sin tabla ToUnicode
+    const isScanned = blocks.length === 0 && images.some(img => img.width > widthPt * 0.5 && img.height > heightPt * 0.5);
+    const isGarbled = this.isTextGarbled(blocks);
 
     this.pagesData[pageNum] = {
       pageNum,
       widthPt,
       heightPt,
+      renderScaleToPt: 2.2,
       blocks,
+      originalRawBlocks: blocks,
       graphics,
       images,
       isScanned,
+      isGarbled,
+      ocrCompleted: false,
       bgDataUrl: tempCanvas.toDataURL('image/png')
     };
+  },
+
+  /**
+   * Detecta si el texto extraído tiene codificación cifrada / corrupta (sin tabla ToUnicode)
+   */
+  isTextGarbled(blocks) {
+    if (!blocks || blocks.length === 0) return false;
+    const allText = blocks.map(b => b.text).join(' ');
+    if (!allText.trim()) return false;
+
+    const badChars = (allText.match(/[\uFFFD\u0000-\u0008\u000B\u000C\u000E-\u001F]/g) || []).length;
+    if (badChars / allText.length > 0.02) return true;
+
+    const weirdSymbols = (allText.match(/[!"#$%&'*+<=>?@\\^_`{|}~]/g) || []).length;
+    if (weirdSymbols / allText.length > 0.14) return true;
+
+    return false;
+  },
+
+  /**
+   * Ejecuta lectura visual OCR (Tesseract.js en español) sobre la imagen renderizada de la página
+   * para decodificar PDFs cifrados (sin ToUnicode) o escaneados en bloques editables legibles
+   */
+  async runOCROnPage(pageNum) {
+    const pageData = this.pagesData[pageNum];
+    if (!pageData) return;
+
+    if (!window.Tesseract) {
+      alert('La librería OCR (Tesseract.js) no está cargada.');
+      return;
+    }
+
+    const ocrBtn = document.getElementById('btn-editor-ocr');
+    const scanBanner = document.getElementById('pdf-editor-scan-warning');
+    const ocrStatus = document.getElementById('pdf-editor-ocr-status');
+    const origBtnHtml = ocrBtn ? ocrBtn.innerHTML : '';
+
+    if (scanBanner) scanBanner.style.display = 'block';
+    if (ocrStatus) ocrStatus.textContent = '⏳ Iniciando lectura OCR (0%)...';
+    if (ocrBtn) {
+      ocrBtn.disabled = true;
+      ocrBtn.innerHTML = '⏳ Leyendo OCR...';
+    }
+
+    try {
+      const worker = await window.Tesseract.createWorker('spa', 1, {
+        logger: (m) => {
+          if (m.status === 'recognizing text' && ocrStatus) {
+            const pct = Math.round((m.progress || 0) * 100);
+            ocrStatus.textContent = `⏳ Decodificando texto real: ${pct}%`;
+          }
+        }
+      });
+
+      const { data } = await worker.recognize(pageData.bgDataUrl);
+      await worker.terminate();
+
+      const scaleFactor = pageData.renderScaleToPt || 2.2;
+      const ocrLines = data?.lines || [];
+      const newBlocks = [];
+
+      ocrLines.forEach((line) => {
+        const cleanText = (line.text || '').replace(/\s+/g, ' ').trim();
+        if (!cleanText) return;
+
+        const bbox = line.bbox;
+        const x = bbox.x0 / scaleFactor;
+        const yTop = bbox.y0 / scaleFactor;
+        const width = (bbox.x1 - bbox.x0) / scaleFactor;
+        const height = (bbox.y1 - bbox.y0) / scaleFactor;
+        const fontSize = Math.max(6.5, Math.min(32, height * 0.78));
+        const yBaseline = yTop + fontSize * 0.85;
+
+        // Intentar heredar fuente y negrita del bloque original en la misma posición
+        let fontFamily = 'helvetica';
+        let isBold = false;
+        let color = [17, 17, 17];
+        const match = (pageData.originalRawBlocks || []).find(ob =>
+          Math.abs(ob.yTop - yTop) < height * 0.8 &&
+          ob.x < x + width && (ob.x + ob.width) > x
+        );
+        if (match) {
+          fontFamily = match.fontFamily || 'helvetica';
+          isBold = match.isBold || false;
+          color = match.color || [17, 17, 17];
+        }
+
+        newBlocks.push({
+          id: `p${pageNum}_ocr_${newBlocks.length}`,
+          pageNum,
+          text: cleanText,
+          originalText: cleanText,
+          x,
+          yBaseline,
+          yTop,
+          width: Math.max(width, 20),
+          height: Math.max(height, fontSize * 1.2),
+          fontSize,
+          fontFamily,
+          isBold,
+          isItalic: false,
+          color,
+          isEdited: false,
+          isCustom: false
+        });
+      });
+
+      if (newBlocks.length > 0) {
+        pageData.blocks = newBlocks;
+        pageData.isGarbled = false;
+        pageData.isScanned = false;
+        pageData.ocrCompleted = true;
+        if (ocrStatus) ocrStatus.textContent = `✅ Texto decodificado exitosamente (${newBlocks.length} líneas editables).`;
+        showToast(`✓ OCR completado: ${newBlocks.length} líneas legibles listas para editar.`);
+      } else {
+        if (ocrStatus) ocrStatus.textContent = '⚠️ No se reconoció texto legible. Puede usar "+ Agregar Texto".';
+      }
+
+      this.renderBlocksSidebar();
+      this.renderPreviewOverlay();
+    } catch (err) {
+      console.error('Error en OCR:', err);
+      if (ocrStatus) ocrStatus.textContent = '❌ Error en lectura OCR: ' + err.message;
+      alert('No se pudo completar el OCR: ' + err.message);
+    } finally {
+      if (ocrBtn) {
+        ocrBtn.disabled = false;
+        ocrBtn.innerHTML = origBtnHtml;
+      }
+    }
   },
 
   /**
@@ -567,15 +713,25 @@ const PDFEditorManager = {
     const pageInd = document.getElementById('pdf-editor-page-indicator');
     if (pageInd) pageInd.textContent = `Página ${this.currentPage} de ${this.totalPages}`;
 
-    // Aviso si el PDF subido era originalmente una foto escaneada
+    // Aviso si el PDF subido era cifrado o una foto escaneada
     const scanBanner = document.getElementById('pdf-editor-scan-warning');
+    const ocrStatus = document.getElementById('pdf-editor-ocr-status');
     if (scanBanner) {
-      scanBanner.style.display = pageData.isScanned ? 'block' : 'none';
+      scanBanner.style.display = (pageData.isScanned || pageData.isGarbled || pageData.ocrCompleted) ? 'block' : 'none';
+      if (ocrStatus && pageData.ocrCompleted) {
+        ocrStatus.textContent = `✅ Texto decodificado exitosamente (${pageData.blocks.length} líneas editables).`;
+      } else if (ocrStatus && !pageData.ocrCompleted) {
+        ocrStatus.textContent = '';
+      }
     }
 
     this.renderBlocksSidebar();
     this.renderPreviewOverlay();
     this.updatePreviewZoom();
+
+    if ((pageData.isGarbled || pageData.isScanned) && !pageData.ocrCompleted && this.currentPage > 1) {
+      await this.runOCROnPage(this.currentPage);
+    }
   },
 
   /**

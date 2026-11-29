@@ -620,6 +620,9 @@
           </div>
 
           <div class="actions-group">
+            <button type="button" id="btn-editor-ocr" class="btn-mandatory btn-export" style="background: #7c3aed; border-color: #6d28d9;" title="Si el PDF está cifrado con símbolos raros o escaneado, extrae el texto real mediante OCR">
+              <span>🔍 Decodificar / OCR</span>
+            </button>
             <button type="button" id="btn-editor-add-text" class="btn-mandatory btn-edit">
               <span>➕ Agregar Texto</span>
             </button>
@@ -633,7 +636,8 @@
         </div>
 
         <div id="pdf-editor-scan-warning" style="display: none; background: #fef3c7; border: 1.5px solid #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 13px;">
-          ⚠️ <strong>Documento escaneado detectado:</strong> El PDF original es una imagen sin texto nativo. Puede usar el botón <strong>"➕ Agregar Texto"</strong> para superponer texto vectorial seleccionable.
+          ⚠️ <strong>Documento cifrado o escaneado detectado:</strong> El texto interno del PDF está protegido con codificación personalizada (símbolos) o es una imagen.
+          <span id="pdf-editor-ocr-status" style="font-weight: 700; margin-left: 6px;"></span>
         </div>
 
         <div class="generator-grid">
@@ -747,14 +751,15 @@
   <script src="assets/libs/html2canvas.min.js"></script>
   <script src="assets/libs/jszip.min.js"></script>
   <script src="assets/libs/pdf.min.js"></script>
-  <script src="assets/js/template-image-data.js?v=20261128_1"></script>
-  <script src="assets/js/official-logos-data.js?v=20261128_1"></script>
-  <script src="assets/js/logos.js?v=20261128_1"></script>
-  <script src="assets/js/template-engine.js?v=20261128_1"></script>
-  <script src="assets/js/pdf-generator.js?v=20261128_1"></script>
-  <script src="assets/js/pdf-editor.js?v=20261128_1"></script>
-  <script src="assets/js/storage.js?v=20261128_1"></script>
-  <script src="assets/js/app.js?v=20261128_1"></script>
+  <script src="assets/libs/tesseract.min.js"></script>
+  <script src="assets/js/template-image-data.js?v=20261128_2"></script>
+  <script src="assets/js/official-logos-data.js?v=20261128_2"></script>
+  <script src="assets/js/logos.js?v=20261128_2"></script>
+  <script src="assets/js/template-engine.js?v=20261128_2"></script>
+  <script src="assets/js/pdf-generator.js?v=20261128_2"></script>
+  <script src="assets/js/pdf-editor.js?v=20261128_2"></script>
+  <script src="assets/js/storage.js?v=20261128_2"></script>
+  <script src="assets/js/app.js?v=20261128_2"></script>
 
 </body>
 </html>
