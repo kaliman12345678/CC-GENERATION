@@ -623,6 +623,9 @@
             <button type="button" id="btn-editor-ocr" class="btn-mandatory btn-export" style="background: #7c3aed; border-color: #6d28d9;" title="Si el PDF está cifrado con símbolos raros o escaneado, extrae el texto real mediante OCR">
               <span>🔍 Decodificar / OCR</span>
             </button>
+            <button type="button" id="btn-editor-undo" class="btn-mandatory btn-edit" style="background: #f59e0b; border-color: #d97706; color: #fff;" title="Deshacer el último cambio realizado">
+              <span>↩️ Deshacer</span>
+            </button>
             <button type="button" id="btn-editor-add-text" class="btn-mandatory btn-edit">
               <span>➕ Agregar Texto</span>
             </button>
@@ -680,8 +683,8 @@
               </div>
             </div>
 
-            <div style="overflow: auto; padding: 20px; display: flex; justify-content: center; align-items: flex-start; min-height: 750px;">
-              <div id="pdf-editor-page-stage"></div>
+            <div style="overflow: auto; padding: 20px; min-height: 750px;">
+              <div id="pdf-editor-page-stage" style="margin: 0 auto;"></div>
             </div>
           </div>
         </div>
@@ -757,7 +760,7 @@
   <script src="assets/js/logos.js?v=20261128_2"></script>
   <script src="assets/js/template-engine.js?v=20261128_2"></script>
   <script src="assets/js/pdf-generator.js?v=20261128_2"></script>
-  <script src="assets/js/pdf-editor.js?v=20261128_2"></script>
+  <script src="assets/js/pdf-editor.js?v=20261128_3"></script>
   <script src="assets/js/storage.js?v=20261128_2"></script>
   <script src="assets/js/app.js?v=20261128_2"></script>
 

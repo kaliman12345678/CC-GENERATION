@@ -14,6 +14,7 @@ const PDFEditorManager = {
   selectedBlockId: null,
   searchQuery: '',
   showOnlyEdited: false,
+  undoStack: [],
 
   /**
    * Inicializa eventos de la pestaña Editor de PDF
@@ -62,6 +63,10 @@ const PDFEditorManager = {
     // Controles de la barra superior del editor
     document.getElementById('btn-editor-ocr')?.addEventListener('click', async () => {
       await this.runOCROnPage(this.currentPage);
+    });
+
+    document.getElementById('btn-editor-undo')?.addEventListener('click', () => {
+      this.undoLastChange();
     });
 
     document.getElementById('btn-editor-upload-new')?.addEventListener('click', () => {
@@ -122,6 +127,7 @@ const PDFEditorManager = {
     this.pdfDoc = null;
     this.pagesData = {};
     this.selectedBlockId = null;
+    this.undoStack = [];
     this.searchQuery = '';
     const searchEl = document.getElementById('pdf-editor-search');
     if (searchEl) searchEl.value = '';
@@ -150,6 +156,7 @@ const PDFEditorManager = {
       this.currentPage = 1;
       this.pagesData = {};
       this.selectedBlockId = null;
+      this.undoStack = [];
       this.zoomLevel = 1.0;
 
       // Mostrar workspace de edición
@@ -328,19 +335,19 @@ const PDFEditorManager = {
       await worker.terminate();
 
       const scaleFactor = pageData.renderScaleToPt || 2.2;
-      const ocrLines = data?.lines || [];
-      const newBlocks = [];
+      const ocrWords = (data?.words && data.words.length > 0) ? data.words : (data?.lines || []);
+      const rawOcrItems = [];
 
-      ocrLines.forEach((line) => {
-        const cleanText = (line.text || '').replace(/\s+/g, ' ').trim();
+      ocrWords.forEach((w) => {
+        const cleanText = (w.text || '').replace(/\s+/g, ' ').trim();
         if (!cleanText) return;
 
-        const bbox = line.bbox;
+        const bbox = w.bbox;
         const x = bbox.x0 / scaleFactor;
         const yTop = bbox.y0 / scaleFactor;
         const width = (bbox.x1 - bbox.x0) / scaleFactor;
         const height = (bbox.y1 - bbox.y0) / scaleFactor;
-        const fontSize = Math.max(6.5, Math.min(32, height * 0.78));
+        const fontSize = Math.max(6.5, Math.min(28, height * 0.78));
         const yBaseline = yTop + fontSize * 0.85;
 
         // Intentar heredar fuente y negrita del bloque original en la misma posición
@@ -348,7 +355,7 @@ const PDFEditorManager = {
         let isBold = false;
         let color = [17, 17, 17];
         const match = (pageData.originalRawBlocks || []).find(ob =>
-          Math.abs(ob.yTop - yTop) < height * 0.8 &&
+          Math.abs(ob.yTop - yTop) < height * 0.9 &&
           ob.x < x + width && (ob.x + ob.width) > x
         );
         if (match) {
@@ -357,25 +364,22 @@ const PDFEditorManager = {
           color = match.color || [17, 17, 17];
         }
 
-        newBlocks.push({
-          id: `p${pageNum}_ocr_${newBlocks.length}`,
-          pageNum,
-          text: cleanText,
-          originalText: cleanText,
+        rawOcrItems.push({
+          str: cleanText,
           x,
           yBaseline,
           yTop,
-          width: Math.max(width, 20),
-          height: Math.max(height, fontSize * 1.2),
+          width: Math.max(width, 6),
           fontSize,
           fontFamily,
           isBold,
           isItalic: false,
-          color,
-          isEdited: false,
-          isCustom: false
+          color
         });
       });
+
+      const newBlocks = this.groupTextItemsIntoBlocks(rawOcrItems, pageNum);
+      newBlocks.forEach((b, i) => { b.id = `p${pageNum}_ocr_${i}`; });
 
       if (newBlocks.length > 0) {
         pageData.blocks = newBlocks;
@@ -451,8 +455,9 @@ const PDFEditorManager = {
       const gap = item.x - currentRight;
       const sameStyle = current.fontFamily === item.fontFamily && current.isBold === item.isBold && Math.abs(current.fontSize - item.fontSize) < 2;
 
-      // Si está en la misma línea, cerca horizontalmente y estilo compatible, fusionar
-      if (sameLine && gap >= -current.fontSize * 0.5 && gap <= current.fontSize * 1.6 && (sameStyle || gap < current.fontSize * 0.5)) {
+      // Si está en la misma línea, muy cerca horizontalmente (misma frase, no columnas distintas) y estilo compatible, fusionar
+      const isColonSeparatedLabel = current.text.trim().endsWith(':') && gap > current.fontSize * 0.55;
+      if (sameLine && !isColonSeparatedLabel && gap >= -current.fontSize * 0.5 && gap <= current.fontSize * 0.95 && (sameStyle || gap < current.fontSize * 0.45)) {
         const needsSpace = gap > current.fontSize * 0.18 && !current.text.endsWith(' ') && !item.str.startsWith(' ');
         current.text += (needsSpace ? ' ' : '') + item.str;
         current.originalText = current.text;
@@ -776,16 +781,17 @@ const PDFEditorManager = {
         <div class="pdf-block-card" data-block-id="${b.id}" style="border: ${borderStyle}; background: ${bgStyle}; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <span style="font-size: 10.5px; font-weight: 700; color: ${b.isEdited ? '#15803d' : '#64748b'};">
-              #${idx + 1} ${b.isCustom ? '• Nuevo Texto' : (b.isEdited ? '• Editado ✓' : `• ${b.fontFamily.toUpperCase()} ${Math.round(b.fontSize)}pt`)}
+              #${idx + 1} ${b.isCustom ? '• Nuevo' : (b.isEdited ? '• Editado ✓' : `• ${b.fontFamily.toUpperCase()} ${Math.round(b.fontSize)}pt`)}
             </span>
             <div style="display: flex; gap: 4px; align-items: center;">
               <button type="button" class="btn-block-bold ${b.isBold ? 'active' : ''}" data-action="toggle-bold" data-id="${b.id}" title="Negrita" style="font-weight: 800; font-size: 11px; padding: 1px 6px; border: 1px solid #cbd5e1; border-radius: 3px; cursor: pointer; background: ${b.isBold ? '#0284c7' : '#fff'}; color: ${b.isBold ? '#fff' : '#334155'};">B</button>
-              <input type="number" value="${Math.round(b.fontSize)}" min="5" max="72" data-action="font-size" data-id="${b.id}" title="Tamaño de letra (pt)" style="width: 44px; font-size: 11px; padding: 1px 4px; border: 1px solid #cbd5e1; border-radius: 3px;">
-              ${b.isEdited && !b.isCustom ? `<button type="button" data-action="reset" data-id="${b.id}" title="Restaurar texto original" style="font-size: 11px; padding: 1px 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 3px; cursor: pointer;">↺</button>` : ''}
-              ${b.isCustom ? `<button type="button" data-action="delete" data-id="${b.id}" title="Eliminar" style="font-size: 11px; padding: 1px 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 3px; cursor: pointer;">✕</button>` : ''}
+              <input type="number" value="${Math.round(b.fontSize)}" min="5" max="72" data-action="font-size" data-id="${b.id}" title="Tamaño de letra (pt)" style="width: 42px; font-size: 11px; padding: 1px 3px; border: 1px solid #cbd5e1; border-radius: 3px;">
+              <button type="button" data-action="apply" data-id="${b.id}" title="Aplicar cambios (Plumilla)" style="font-size: 11px; padding: 1px 6px; border: 1px solid #16a34a; background: #dcfce7; color: #15803d; border-radius: 3px; cursor: pointer; font-weight: 700;">✒️</button>
+              ${b.isEdited && !b.isCustom ? `<button type="button" data-action="reset" data-id="${b.id}" title="Deshacer cambio y restaurar original" style="font-size: 11px; padding: 1px 6px; border: 1px solid #f59e0b; background: #fef3c7; color: #b45309; border-radius: 3px; cursor: pointer; font-weight: 700;">↩️</button>` : ''}
+              ${b.isCustom ? `<button type="button" data-action="delete" data-id="${b.id}" title="Eliminar bloque" style="font-size: 11px; padding: 1px 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 3px; cursor: pointer;">✕</button>` : ''}
             </div>
           </div>
-          <textarea class="pdf-block-input form-control" data-id="${b.id}" rows="${b.text.length > 65 ? 3 : (b.text.length > 35 ? 2 : 1)}" style="font-size: 12.5px; padding: 6px 8px; resize: vertical;">${this.escapeHtml(b.text)}</textarea>
+          <textarea class="pdf-block-input form-control" data-id="${b.id}" rows="${b.text.length > 65 ? 2 : 1}" style="font-size: 12.5px; padding: 5px 8px; resize: vertical;">${this.escapeHtml(b.text)}</textarea>
         </div>
       `;
     }).join('');
@@ -793,6 +799,10 @@ const PDFEditorManager = {
     // Vincular eventos en los inputs de bloques
     listEl.querySelectorAll('.pdf-block-input').forEach(ta => {
       ta.addEventListener('focus', () => {
+        const block = pageData.blocks.find(b => b.id === ta.dataset.id);
+        if (block && block._snapshotBeforeFocus === undefined) {
+          block._snapshotBeforeFocus = { text: block.text, isBold: block.isBold, fontSize: block.fontSize, isEdited: block.isEdited };
+        }
         this.selectBlock(ta.dataset.id, false);
       });
       ta.addEventListener('input', (e) => {
@@ -801,11 +811,19 @@ const PDFEditorManager = {
         block.text = e.target.value;
         block.isEdited = block.text !== block.originalText;
         this.renderPreviewOverlay();
-        // Actualizar borde de la tarjeta sin re-renderizar todo el sidebar para no perder foco
         const card = ta.closest('.pdf-block-card');
         if (card) {
           card.style.border = block.isEdited ? '1.5px solid #16a34a' : '2px solid #0284c7';
           card.style.background = block.isEdited ? '#f0fdf4' : '#f0f9ff';
+        }
+      });
+      ta.addEventListener('blur', () => {
+        const block = pageData.blocks.find(b => b.id === ta.dataset.id);
+        if (block && block._snapshotBeforeFocus) {
+          if (block._snapshotBeforeFocus.text !== block.text) {
+            this.pushUndo(block, block._snapshotBeforeFocus);
+          }
+          delete block._snapshotBeforeFocus;
         }
       });
     });
@@ -818,6 +836,7 @@ const PDFEditorManager = {
 
       if (action === 'toggle-bold') {
         btn.addEventListener('click', () => {
+          this.pushUndo(block);
           block.isBold = !block.isBold;
           block.isEdited = true;
           this.renderBlocksSidebar();
@@ -827,20 +846,36 @@ const PDFEditorManager = {
         btn.addEventListener('input', (e) => {
           const val = parseFloat(e.target.value);
           if (!isNaN(val) && val >= 5 && val <= 72) {
+            this.pushUndo(block);
             block.fontSize = val;
             block.isEdited = true;
             this.renderPreviewOverlay();
           }
         });
+      } else if (action === 'apply') {
+        btn.addEventListener('click', () => {
+          const ta = listEl.querySelector(`.pdf-block-input[data-id="${id}"]`);
+          if (ta && ta.value !== block.text) {
+            this.pushUndo(block);
+            block.text = ta.value;
+          }
+          block.isEdited = block.text !== block.originalText || block.isCustom;
+          this.renderBlocksSidebar();
+          this.renderPreviewOverlay();
+          showToast('✒️ Cambio aplicado al documento.');
+        });
       } else if (action === 'reset') {
         btn.addEventListener('click', () => {
+          this.pushUndo(block);
           block.text = block.originalText;
           block.isEdited = false;
           this.renderBlocksSidebar();
           this.renderPreviewOverlay();
+          showToast('↩️ Campo restaurado al texto original.');
         });
       } else if (action === 'delete') {
         btn.addEventListener('click', () => {
+          this.undoStack.push({ type: 'delete', pageNum: this.currentPage, block: { ...block } });
           pageData.blocks = pageData.blocks.filter(b => b.id !== id);
           if (this.selectedBlockId === id) this.selectedBlockId = null;
           this.renderBlocksSidebar();
@@ -848,6 +883,62 @@ const PDFEditorManager = {
         });
       }
     });
+  },
+
+  /**
+   * Guarda un estado previo en la pila de deshacer
+   */
+  pushUndo(block, customSnapshot = null) {
+    const snap = customSnapshot || {
+      text: block.text,
+      isBold: block.isBold,
+      fontSize: block.fontSize,
+      isEdited: block.isEdited
+    };
+    this.undoStack.push({
+      type: 'modify',
+      pageNum: block.pageNum,
+      blockId: block.id,
+      snapshot: snap
+    });
+    if (this.undoStack.length > 50) this.undoStack.shift();
+  },
+
+  /**
+   * Deshace el último cambio realizado en el editor
+   */
+  undoLastChange() {
+    if (!this.undoStack || this.undoStack.length === 0) {
+      showToast('No hay cambios recientes para deshacer.');
+      return;
+    }
+
+    const last = this.undoStack.pop();
+    const pageData = this.pagesData[last.pageNum];
+    if (!pageData) return;
+
+    if (last.type === 'delete') {
+      pageData.blocks.unshift(last.block);
+      this.selectedBlockId = last.block.id;
+    } else if (last.type === 'modify') {
+      const target = pageData.blocks.find(b => b.id === last.blockId);
+      if (target && last.snapshot) {
+        target.text = last.snapshot.text;
+        target.isBold = last.snapshot.isBold;
+        target.fontSize = last.snapshot.fontSize;
+        target.isEdited = last.snapshot.isEdited;
+        this.selectedBlockId = target.id;
+      }
+    }
+
+    if (this.currentPage !== last.pageNum) {
+      this.currentPage = last.pageNum;
+      this.renderActivePage();
+    } else {
+      this.renderBlocksSidebar();
+      this.renderPreviewOverlay();
+    }
+    showToast('↩️ Último cambio deshecho.');
   },
 
   /**
@@ -889,8 +980,8 @@ const PDFEditorManager = {
     const overlaysHtml = pageData.blocks.map(b => {
       const left = b.x * displayScale;
       const top = b.yTop * displayScale;
-      const width = Math.max(b.width * displayScale, 24);
-      const height = Math.max(b.fontSize * 1.25 * displayScale, 14);
+      const width = Math.max(b.width * displayScale, 20);
+      const height = Math.max(b.fontSize * 1.15 * displayScale, 11);
       const fontCss = b.fontFamily === 'courier' ? '"Courier New", Courier, monospace' : (b.fontFamily === 'times' ? '"Times New Roman", Times, serif' : 'Arial, Helvetica, sans-serif');
       const colorCss = `rgb(${b.color[0]}, ${b.color[1]}, ${b.color[2]})`;
       const isSelected = b.id === this.selectedBlockId;
@@ -900,11 +991,11 @@ const PDFEditorManager = {
           <div class="pdf-overlay-item edited ${isSelected ? 'active' : ''}"
                data-id="${b.id}"
                title="Clic para editar este campo"
-               style="position: absolute; left: ${left - 1}px; top: ${top - 1}px; min-width: ${width + 4}px; min-height: ${height + 2}px;
+               style="position: absolute; left: ${left}px; top: ${top}px; min-width: ${width + 2}px; height: ${height}px;
                       background: #ffffff; color: ${colorCss}; font-family: ${fontCss};
                       font-size: ${b.fontSize * displayScale}px; font-weight: ${b.isBold ? 'bold' : 'normal'};
-                      font-style: ${b.isItalic ? 'italic' : 'normal'}; line-height: 1.15;
-                      white-space: pre-wrap; padding: 0 2px; cursor: pointer;
+                      font-style: ${b.isItalic ? 'italic' : 'normal'}; line-height: 1.05;
+                      white-space: pre; padding: 0 1px; cursor: pointer; overflow: visible;
                       outline: ${isSelected ? '2px solid #0284c7' : '1px dashed #16a34a'}; z-index: ${isSelected ? 20 : 10};">
             ${this.escapeHtml(b.text)}
           </div>
